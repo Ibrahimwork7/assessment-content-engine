@@ -51,7 +51,8 @@ Task 1 — Project Skeleton and Security Baseline.
 - Supabase project will be created later under the user's existing Supabase account, only after explicit approval.
 - Parquet export support is part of the production architecture, but dependencies are added only when needed.
 - Data directories are deferred until the storage task.
-- No placeholder modules, API folders, data folders, or Supabase client dependency are created in Task 1.
+- No API folders, data folders, or Supabase client dependency are created in Task 1.
+- Task 1 includes the package skeleton (`src/assessment_content_engine/`), `docs/`, and the initial test scaffold (`tests/unit/`).
 - FastAPI is declared as a project dependency in Task 1, with no application code or routes until Task 3.
 
 ## Known Issues
