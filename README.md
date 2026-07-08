@@ -4,7 +4,7 @@ Assessment Content Engine is a standalone production application for building, v
 
 - Sudoku
 - Word Search
-- Cross Match
+- Crossword Puzzle
 
 The application is designed as a secure, modular data engineering system with a future FastAPI backend and Supabase-backed application metadata layer. The first implementation is local-first and operated by the project owner. Authentication, Supabase integration, API routes, and cloud-backed storage are deferred until their approved implementation tasks.
 
@@ -53,6 +53,22 @@ Environment configuration:
 # Copy the template and fill in local values. Never commit a real .env file.
 cp .env.example .env
 ```
+
+## Datasets
+
+Raw datasets live in `data/raw/` (unmodified originals, untracked) and cleaned versions in
+`data/processed/` (untracked, regenerated deterministically). Provenance, licenses, and cleaning
+statistics for every dataset are committed in `data/metadata/`. Cleaning is done by the
+standalone scripts in `scripts/`:
+
+```bash
+uv run python scripts/clean_word_search.py
+uv run python scripts/clean_crossword_answers.py
+uv run python scripts/clean_crossword_clues.py
+```
+
+Repeated runs produce byte-identical outputs. All sources are license-verified for commercial
+use (Unlicense, MIT, WordNet 3.0; see the metadata files for details and required notices).
 
 ## Project Status
 

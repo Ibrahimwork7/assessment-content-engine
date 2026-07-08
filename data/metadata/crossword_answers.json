@@ -1,0 +1,27 @@
+{
+  "blank_removed": 0,
+  "cleaned_file": "data/processed/crossword/answers.csv",
+  "cleaned_sha256": "92eaff1497f698b45864aff010fd65ff5d0f9c09e3a51124625f0631bc7a4e2f",
+  "dataset_name": "crossword-answer-bank",
+  "dataset_version": "1.0.0",
+  "download_date": "2026-07-08",
+  "duplicates_removed": 0,
+  "generated_by": "scripts/clean_crossword_answers.py",
+  "invalid_removed": 10047,
+  "license": "MIT",
+  "license_url": "https://github.com/Crossword-Nexus/collaborative-word-list/blob/main/LICENSE",
+  "notes": [
+    "Strict UTF-8 decode; whitespace trimmed; answers uppercased (grid convention).",
+    "Kept only 3-21 letter ASCII-alphabetic answers with integer scores 0-100.",
+    "Constructor scores preserved; score-based filtering is a pipeline decision.",
+    "Duplicates deduplicated by answer keeping the highest score.",
+    "Output sorted by answer; repeated runs are byte-identical."
+  ],
+  "pipeline_version": "1.0.0",
+  "raw_file": "data/raw/crossword/xwordlist.dict",
+  "raw_record_count": 567657,
+  "raw_sha256": "a945a839a5f1e6f48caf9c8de446e5cd85f3567d7f62afcf54c6b738e8906ff4",
+  "record_count": 557610,
+  "schema_version": "1.0.0",
+  "source_url": "https://raw.githubusercontent.com/Crossword-Nexus/collaborative-word-list/main/xwordlist.dict"
+}
