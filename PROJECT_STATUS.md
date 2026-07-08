@@ -2,7 +2,7 @@
 
 ## Current Task
 
-Task 2 — Core infrastructure: planning, awaiting approval. (Dataset Preparation phase approved and committed on 2026-07-08.)
+Task 3 (Phase 3) — FastAPI application foundation: planning, awaiting approval.
 
 ## Completed Tasks
 
@@ -11,10 +11,10 @@ Task 2 — Core infrastructure: planning, awaiting approval. (Dataset Preparatio
 - Implementation roadmap approved.
 - Task 1 — Project skeleton and security baseline (committed).
 - Dataset Preparation — Word Search and Crossword Puzzle datasets acquired, license-verified, cleaned deterministically, metadata generated (Sudoku data acquired separately by owner).
+- Task 2 — Core infrastructure: configuration (pydantic-settings), secure paths with safe_join, UTC logging, error hierarchy, streaming SHA-256 hashing; full unit test coverage.
 
 ## Pending Tasks
 
-- Task 2 — Core infrastructure: configuration, safe paths, logging, errors, hashing.
 - Task 3 — FastAPI application foundation.
 - Task 4 — Supabase metadata client and repository foundation.
 - Task 5 — Authentication and authorization foundation, deferred until required.
