@@ -1,0 +1,59 @@
+# Assessment Content Engine
+
+Assessment Content Engine is a standalone production application for building, validating, versioning, and exporting assessment content datasets for:
+
+- Sudoku
+- Word Search
+- Cross Match
+
+The application is designed as a secure, modular data engineering system with a future FastAPI backend and Supabase-backed application metadata layer. The first implementation is local-first and operated by the project owner. Authentication, Supabase integration, API routes, and cloud-backed storage are deferred until their approved implementation tasks.
+
+## Production Principles
+
+This project is the final production product, not an MVP, prototype, or proof of concept.
+
+Core principles:
+
+- Production-quality code only.
+- Security-first defaults.
+- Modular, loosely coupled architecture.
+- Versioned dataset artifacts as the production content output.
+- Supabase stores metadata and operational state, not large datasets as millions of rows by default.
+- No secrets in code, logs, documentation, or Git.
+- No GitHub or Supabase operations without explicit approval.
+
+## Initial Runtime Decisions
+
+- Python: 3.12
+- Package manager: uv
+- Backend: FastAPI, implemented in a later approved task
+- Metadata database: Supabase Postgres, implemented in a later approved task
+- Authentication: deferred until required
+- Export formats: CSV, JSON, and Parquet, with implementation dependencies added when the export module is built
+
+## Local Development
+
+Install dependencies:
+
+```bash
+uv sync
+```
+
+Run quality checks:
+
+```bash
+uv run ruff check .
+uv run mypy .
+uv run pytest
+```
+
+Environment configuration:
+
+```bash
+# Copy the template and fill in local values. Never commit a real .env file.
+cp .env.example .env
+```
+
+## Project Status
+
+See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the task roadmap, completed work, and recorded decisions.

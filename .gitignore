@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+secrets/
+credentials/
+tokens/
+*.key
+*.pem
+*.crt
+*.p12
+*.pfx
+
+# Local data and generated artifacts
+data/raw/
+data/interim/
+data/processed/
+data/generated/
+data/exports/
+data/reports/
+
+# Logs
+logs/
+*.log
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
