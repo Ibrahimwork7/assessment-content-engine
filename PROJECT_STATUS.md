@@ -2,7 +2,7 @@
 
 ## Current Task
 
-Task 3 (Phase 3) — FastAPI application foundation: planning, awaiting approval.
+FastAPI application foundation — planning, awaiting approval. (Phase 3 Dataset Preparation complete.)
 
 ## Completed Tasks
 
@@ -12,6 +12,7 @@ Task 3 (Phase 3) — FastAPI application foundation: planning, awaiting approval
 - Task 1 — Project skeleton and security baseline (committed).
 - Dataset Preparation — Word Search and Crossword Puzzle datasets acquired, license-verified, cleaned deterministically, metadata generated (Sudoku data acquired separately by owner).
 - Task 2 — Core infrastructure: configuration (pydantic-settings), secure paths with safe_join, UTC logging, error hierarchy, streaming SHA-256 hashing; full unit test coverage.
+- Phase 3 — Dataset Preparation: word_search, crossword_answers, and crossword_clues exported as versioned Parquet/CSV/JSON with manifest.json and cleaning_report.md per dataset (pandas/pyarrow); manifests supersede the earlier flat metadata JSONs.
 
 ## Pending Tasks
 
@@ -57,7 +58,9 @@ Task 3 (Phase 3) — FastAPI application foundation: planning, awaiting approval
 - Task 1 includes the package skeleton (`src/assessment_content_engine/`), `docs/`, and the initial test scaffold (`tests/unit/`).
 - FastAPI is declared as a project dependency in Task 1, with no application code or routes until Task 3.
 
-- The third assessment type is a Crossword Puzzle (grid + Across/Down clues); the earlier name "Cross Match" was incorrect and has been retired.
+- The third assessment type is a Crossword Puzzle (grid + Across/Down clues); the earlier name "Cross Match" was incorrect and has been retired. Re-confirmed as FINAL on 2026-07-09 after a brief reversal; two-column matching datasets are explicitly out of scope.
+- Coding philosophy (2026-07-09): readability, simplicity, maintainability; prefer stdlib and well-supported libraries (pandas for data transformations, pyarrow for Parquet); minimal custom code; no wrapper classes, factories, or managers unless genuinely required; new dependencies only for substantial long-term value.
+- Datasets ship as versioned directories (`data/processed/<name>/v<version>/`) in Parquet + CSV + JSON with manifest.json and cleaning_report.md; committed copies of manifests/reports live in `data/metadata/<name>/`.
 - Dataset license bar: commercial-safe only (public domain, permissive, or CC-BY); CC-BY-SA, NC, and publisher-scraped corpora are rejected.
 - Dataset sources: dwyl/english-words `words_alpha.txt` (Unlicense) for Word Search; Crossword Nexus Collaborative Word List (MIT) for crossword answers; WordNet 3.0 glosses (WordNet license, notice preserved in `data/metadata/WORDNET_LICENSE_NOTICE.txt`) for crossword clues.
 - xd.saul.pw pre-1965 NYT puzzle corpus REJECTED (owner decision, 2026-07-08): redistribution/public-domain status is undocumented by the distributor. Not downloaded; may be revisited only with documented verification.

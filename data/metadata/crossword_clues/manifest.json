@@ -1,0 +1,45 @@
+{
+  "cleaning": {
+    "duplicates_removed": 26,
+    "invalid_removed": 32685,
+    "self_referential_removed": 4251
+  },
+  "columns": [
+    "answer",
+    "clue",
+    "length",
+    "part_of_speech"
+  ],
+  "dataset_name": "crossword_clues",
+  "dataset_version": "1.0.0",
+  "download_date": "2026-07-08",
+  "files": {
+    "crossword_clues.csv": {
+      "bytes": 5481161,
+      "sha256": "b5ae5af698b4767bac7cb001a44fcfe7110d9a97b16ed94a985dde5bfb73d000"
+    },
+    "crossword_clues.json": {
+      "bytes": 11609606,
+      "sha256": "50b8856878df26d53bec3b4c2b0dfd988c2701d6f3252cb29711d21ecd42ba18"
+    },
+    "crossword_clues.parquet": {
+      "bytes": 3314770,
+      "sha256": "579bda10d864786e1d93bde3d2254a3728822a8eec4ff9e8b0041a79ecd1e6d0"
+    }
+  },
+  "generated_by": "scripts/clean_crossword_clues.py",
+  "license": "WordNet 3.0 License (permissive; commercial use permitted with notice)",
+  "license_notice_file": "data/metadata/WORDNET_LICENSE_NOTICE.txt",
+  "license_url": "https://wordnet.princeton.edu/license-and-commercial-use",
+  "pipeline_version": "2.0.0",
+  "raw_file": "data/raw/crossword/WNdb-3.0.tar.gz",
+  "raw_record_count": 117659,
+  "raw_sha256": "658b1ba191f5f98c2e9bae3e25c186013158f30ef779f191d2a44e5d25046dc8",
+  "record_count": 80697,
+  "schema_version": "1.0.0",
+  "source_url": "https://wordnetcode.princeton.edu/3.0/WNdb-3.0.tar.gz",
+  "writer_versions": {
+    "pandas": "3.0.3",
+    "pyarrow": "24.0.0"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "cleaning": {
+    "blank_removed": 0,
+    "duplicates_removed": 0,
+    "invalid_removed": 11493
+  },
+  "columns": [
+    "word",
+    "length"
+  ],
+  "dataset_name": "word_search",
+  "dataset_version": "1.0.0",
+  "download_date": "2026-07-08",
+  "files": {
+    "word_search.csv": {
+      "bytes": 4538110,
+      "sha256": "bcbd04de74c7ad708af42753a5195657550a46e0a5388495dda632028b74f960"
+    },
+    "word_search.json": {
+      "bytes": 17448132,
+      "sha256": "6d360ceadef5b344c12aef2d92623f3a55e30f9cb042bf0a49a366bb81bda748"
+    },
+    "word_search.parquet": {
+      "bytes": 2470496,
+      "sha256": "2676ce664621099782cdb4964a51b5b8c2342b128eeaf0d5168d587333412221"
+    }
+  },
+  "generated_by": "scripts/clean_word_search.py",
+  "license": "Unlicense (public domain dedication)",
+  "license_url": "https://github.com/dwyl/english-words/blob/master/LICENSE.md",
+  "pipeline_version": "2.0.0",
+  "raw_file": "data/raw/word_search/words_alpha.txt",
+  "raw_record_count": 370105,
+  "raw_sha256": "3ed0c94610d8bcf7c11bbb49c56aa49c7234d32b66824df91f554169e572da48",
+  "record_count": 358612,
+  "schema_version": "1.0.0",
+  "source_url": "https://raw.githubusercontent.com/dwyl/english-words/master/words_alpha.txt",
+  "writer_versions": {
+    "pandas": "3.0.3",
+    "pyarrow": "24.0.0"
+  }
+}

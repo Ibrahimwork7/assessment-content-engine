@@ -1,48 +1,39 @@
-"""Clean the raw crossword answer word list into a deterministic processed dataset.
+"""Clean the raw crossword answer word list and export the versioned production dataset.
 
-Reads:  data/raw/crossword/xwordlist.dict  (never modified; format "word;score" per line)
-Writes: data/processed/crossword/answers.csv  (columns: answer,score,length)
-        data/metadata/crossword_answers.json
+Reads:  data/raw/crossword/xwordlist.dict  (never modified; "word;score" per line)
+Writes: data/processed/crossword_answers/v1.0.0/  (parquet, csv, json, manifest, report)
+        data/metadata/crossword_answers/          (committed manifest + report copies)
 
 Cleaning rules:
 - Normalize encoding to UTF-8 (strict decode).
 - Trim whitespace; uppercase every answer (crossword grid convention).
 - Keep only answers of 3-21 ASCII letters with an integer score 0-100.
 - Remove blank lines and malformed entries.
-- Deduplicate by answer, keeping the highest score (deterministic).
-- Sort output so repeated runs produce byte-identical results.
+- Deduplicate by answer, keeping the highest score.
+- Sort output so repeated runs are deterministic.
 """
 
 from __future__ import annotations
 
-import csv
-import hashlib
-import json
 import re
-from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+import pandas as pd
+from dataset_output import PROJECT_ROOT, export_dataset, sha256_of
+
 RAW_FILE = PROJECT_ROOT / "data" / "raw" / "crossword" / "xwordlist.dict"
-OUT_FILE = PROJECT_ROOT / "data" / "processed" / "crossword" / "answers.csv"
-META_FILE = PROJECT_ROOT / "data" / "metadata" / "crossword_answers.json"
 
-DATASET_NAME = "crossword-answer-bank"
+DATASET_NAME = "crossword_answers"
+DATASET_VERSION = "1.0.0"
+PIPELINE_VERSION = "2.0.0"
+GENERATED_BY = "scripts/clean_crossword_answers.py"
 SOURCE_URL = (
     "https://raw.githubusercontent.com/Crossword-Nexus/collaborative-word-list/main/xwordlist.dict"
 )
 LICENSE_NAME = "MIT"
 LICENSE_URL = "https://github.com/Crossword-Nexus/collaborative-word-list/blob/main/LICENSE"
 DOWNLOAD_DATE = "2026-07-08"
-DATASET_VERSION = "1.0.0"
-PIPELINE_VERSION = "1.0.0"
-SCHEMA_VERSION = "1.0.0"
-GENERATED_BY = "scripts/clean_crossword_answers.py"
 
 ANSWER_RE = re.compile(r"^[A-Z]{3,21}$")
-
-
-def sha256_of(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def main() -> None:
@@ -76,45 +67,81 @@ def main() -> None:
 
     duplicates_removed = total - blank_removed - invalid_removed - len(best_scores)
 
-    OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
-    with OUT_FILE.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.writer(handle, lineterminator="\n")
-        writer.writerow(["answer", "score", "length"])
-        for answer in sorted(best_scores):
-            writer.writerow([answer, best_scores[answer], len(answer)])
-
-    metadata = {
-        "dataset_name": DATASET_NAME,
-        "dataset_version": DATASET_VERSION,
-        "pipeline_version": PIPELINE_VERSION,
-        "schema_version": SCHEMA_VERSION,
-        "generated_by": GENERATED_BY,
-        "source_url": SOURCE_URL,
-        "license": LICENSE_NAME,
-        "license_url": LICENSE_URL,
-        "download_date": DOWNLOAD_DATE,
-        "raw_file": str(RAW_FILE.relative_to(PROJECT_ROOT)).replace("\\", "/"),
-        "raw_sha256": sha256_of(RAW_FILE),
-        "raw_record_count": total,
-        "cleaned_file": str(OUT_FILE.relative_to(PROJECT_ROOT)).replace("\\", "/"),
-        "cleaned_sha256": sha256_of(OUT_FILE),
-        "record_count": len(best_scores),
-        "duplicates_removed": duplicates_removed,
-        "blank_removed": blank_removed,
-        "invalid_removed": invalid_removed,
-        "notes": [
-            "Strict UTF-8 decode; whitespace trimmed; answers uppercased (grid convention).",
-            "Kept only 3-21 letter ASCII-alphabetic answers with integer scores 0-100.",
-            "Constructor scores preserved; score-based filtering is a pipeline decision.",
-            "Duplicates deduplicated by answer keeping the highest score.",
-            "Output sorted by answer; repeated runs are byte-identical.",
-        ],
-    }
-    META_FILE.parent.mkdir(parents=True, exist_ok=True)
-    META_FILE.write_text(
-        json.dumps(metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n"
+    answers = sorted(best_scores)
+    frame = pd.DataFrame(
+        {
+            "answer": answers,
+            "score": [best_scores[answer] for answer in answers],
+        }
     )
-    print(f"{DATASET_NAME}: {len(best_scores)} answers -> {OUT_FILE}")
+    frame["length"] = frame["answer"].str.len()
+
+    report = f"""# Cleaning Report — {DATASET_NAME} v{DATASET_VERSION}
+
+## Source
+
+- URL: {SOURCE_URL}
+- License: {LICENSE_NAME} ({LICENSE_URL})
+- Downloaded: {DOWNLOAD_DATE}
+- Raw SHA-256: {sha256_of(RAW_FILE)}
+
+## Cleaning decisions
+
+- Strict UTF-8 decode; whitespace trimmed; answers uppercased per crossword
+  grid convention.
+- Kept only 3-21 letter ASCII-alphabetic answers (3 is the standard minimum
+  crossword entry; 21 fits the largest common grid size).
+- Scores outside 0-100 or non-integer scores treated as malformed.
+- Constructor quality scores preserved as-is; filtering by score is a
+  puzzle-generation decision, deliberately not made here.
+- Duplicates deduplicated by answer, keeping the highest score.
+- Output sorted by answer for deterministic, repeatable builds.
+
+## Statistics
+
+- Raw records: {total}
+- Blank removed: {blank_removed}
+- Invalid removed: {invalid_removed}
+- Duplicates removed: {duplicates_removed}
+- Final records: {len(frame)}
+
+## Assumptions
+
+- Multi-word answers appear with spaces removed in the source (crossword
+  convention) and are kept as single uppercase strings.
+- Higher score means more desirable fill, per the source community's scale.
+
+## Known limitations
+
+- Scores are community-sourced and subjective; distribution is skewed toward
+  the default score of 50.
+- No clues are included in this dataset; clues come from the separate
+  crossword_clues dataset.
+"""
+
+    out_dir = export_dataset(
+        frame,
+        name=DATASET_NAME,
+        version=DATASET_VERSION,
+        manifest_fields={
+            "source_url": SOURCE_URL,
+            "license": LICENSE_NAME,
+            "license_url": LICENSE_URL,
+            "download_date": DOWNLOAD_DATE,
+            "raw_file": "data/raw/crossword/xwordlist.dict",
+            "raw_sha256": sha256_of(RAW_FILE),
+            "raw_record_count": total,
+            "generated_by": GENERATED_BY,
+            "pipeline_version": PIPELINE_VERSION,
+            "cleaning": {
+                "blank_removed": blank_removed,
+                "invalid_removed": invalid_removed,
+                "duplicates_removed": duplicates_removed,
+            },
+        },
+        report_markdown=report,
+    )
+    print(f"{DATASET_NAME} v{DATASET_VERSION}: {len(frame)} answers -> {out_dir}")
 
 
 if __name__ == "__main__":

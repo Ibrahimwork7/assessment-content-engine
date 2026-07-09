@@ -1,8 +1,8 @@
-"""Clean the raw Word Search word bank into a deterministic processed dataset.
+"""Clean the raw Word Search word bank and export the versioned production dataset.
 
 Reads:  data/raw/word_search/words_alpha.txt  (never modified)
-Writes: data/processed/word_search/words.txt
-        data/metadata/word_search_words.json
+Writes: data/processed/word_search/v1.0.0/   (parquet, csv, json, manifest, report)
+        data/metadata/word_search/           (committed manifest + report copies)
 
 Cleaning rules:
 - Normalize encoding to UTF-8 (source is ASCII; decoding is strict).
@@ -10,36 +10,28 @@ Cleaning rules:
 - Lowercase every word.
 - Keep only words of 3-15 ASCII letters (word search grids are letter-only).
 - Remove blank lines, malformed entries, and duplicates.
-- Sort output so repeated runs produce byte-identical results.
+- Sort output so repeated runs are deterministic.
 """
 
 from __future__ import annotations
 
-import hashlib
-import json
 import re
-from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+import pandas as pd
+from dataset_output import PROJECT_ROOT, export_dataset, sha256_of
+
 RAW_FILE = PROJECT_ROOT / "data" / "raw" / "word_search" / "words_alpha.txt"
-OUT_FILE = PROJECT_ROOT / "data" / "processed" / "word_search" / "words.txt"
-META_FILE = PROJECT_ROOT / "data" / "metadata" / "word_search_words.json"
 
-DATASET_NAME = "word-search-word-bank"
+DATASET_NAME = "word_search"
+DATASET_VERSION = "1.0.0"
+PIPELINE_VERSION = "2.0.0"
+GENERATED_BY = "scripts/clean_word_search.py"
 SOURCE_URL = "https://raw.githubusercontent.com/dwyl/english-words/master/words_alpha.txt"
 LICENSE_NAME = "Unlicense (public domain dedication)"
 LICENSE_URL = "https://github.com/dwyl/english-words/blob/master/LICENSE.md"
 DOWNLOAD_DATE = "2026-07-08"
-DATASET_VERSION = "1.0.0"
-PIPELINE_VERSION = "1.0.0"
-SCHEMA_VERSION = "1.0.0"
-GENERATED_BY = "scripts/clean_word_search.py"
 
 WORD_RE = re.compile(r"^[a-z]{3,15}$")
-
-
-def sha256_of(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def main() -> None:
@@ -54,51 +46,80 @@ def main() -> None:
         word = line.strip().lower()
         if not word:
             blank_removed += 1
-            continue
-        if not WORD_RE.fullmatch(word):
+        elif not WORD_RE.fullmatch(word):
             invalid_removed += 1
-            continue
-        if word in seen:
-            continue
-        seen.add(word)
-        words.append(word)
+        elif word not in seen:
+            seen.add(word)
+            words.append(word)
     words.sort()
     duplicates_removed = total - blank_removed - invalid_removed - len(words)
 
-    OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
-    OUT_FILE.write_text("\n".join(words) + "\n", encoding="utf-8", newline="\n")
+    frame = pd.DataFrame({"word": words})
+    frame["length"] = frame["word"].str.len()
 
-    metadata = {
-        "dataset_name": DATASET_NAME,
-        "dataset_version": DATASET_VERSION,
-        "pipeline_version": PIPELINE_VERSION,
-        "schema_version": SCHEMA_VERSION,
-        "generated_by": GENERATED_BY,
-        "source_url": SOURCE_URL,
-        "license": LICENSE_NAME,
-        "license_url": LICENSE_URL,
-        "download_date": DOWNLOAD_DATE,
-        "raw_file": str(RAW_FILE.relative_to(PROJECT_ROOT)).replace("\\", "/"),
-        "raw_sha256": sha256_of(RAW_FILE),
-        "raw_record_count": total,
-        "cleaned_file": str(OUT_FILE.relative_to(PROJECT_ROOT)).replace("\\", "/"),
-        "cleaned_sha256": sha256_of(OUT_FILE),
-        "record_count": len(words),
-        "duplicates_removed": duplicates_removed,
-        "blank_removed": blank_removed,
-        "invalid_removed": invalid_removed,
-        "notes": [
-            "Strict UTF-8 decode; whitespace trimmed; lowercased.",
-            "Kept only 3-15 letter ASCII-alphabetic words (word search grids are letter-only).",
-            "Blank, malformed, and duplicate entries removed.",
-            "Output sorted lexicographically; repeated runs are byte-identical.",
-        ],
-    }
-    META_FILE.parent.mkdir(parents=True, exist_ok=True)
-    META_FILE.write_text(
-        json.dumps(metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n"
+    report = f"""# Cleaning Report — {DATASET_NAME} v{DATASET_VERSION}
+
+## Source
+
+- URL: {SOURCE_URL}
+- License: {LICENSE_NAME} ({LICENSE_URL})
+- Downloaded: {DOWNLOAD_DATE}
+- Raw SHA-256: {sha256_of(RAW_FILE)}
+
+## Cleaning decisions
+
+- Strict UTF-8 decode; surrounding whitespace trimmed; all words lowercased.
+- Kept only 3-15 letter ASCII-alphabetic words: word search grids contain
+  letters only, 3 letters is the shortest useful placement, and 15 fits a
+  standard 15x15 grid.
+- Blank, malformed, and duplicate entries removed.
+- Output sorted lexicographically for deterministic, repeatable builds.
+
+## Statistics
+
+- Raw records: {total}
+- Blank removed: {blank_removed}
+- Invalid removed: {invalid_removed}
+- Duplicates removed: {duplicates_removed}
+- Final records: {len(words)}
+
+## Assumptions
+
+- English-only content; ASCII letters cover the entire vocabulary.
+- No profanity or topical filtering at this stage; puzzle-time word selection
+  is the responsibility of the generation pipeline.
+
+## Known limitations
+
+- The source list includes obscure and archaic words; no frequency or
+  commonness scores are available to rank them.
+- Words are not categorized by topic, so themed puzzles need a future
+  curated layer.
+"""
+
+    out_dir = export_dataset(
+        frame,
+        name=DATASET_NAME,
+        version=DATASET_VERSION,
+        manifest_fields={
+            "source_url": SOURCE_URL,
+            "license": LICENSE_NAME,
+            "license_url": LICENSE_URL,
+            "download_date": DOWNLOAD_DATE,
+            "raw_file": "data/raw/word_search/words_alpha.txt",
+            "raw_sha256": sha256_of(RAW_FILE),
+            "raw_record_count": total,
+            "generated_by": GENERATED_BY,
+            "pipeline_version": PIPELINE_VERSION,
+            "cleaning": {
+                "blank_removed": blank_removed,
+                "invalid_removed": invalid_removed,
+                "duplicates_removed": duplicates_removed,
+            },
+        },
+        report_markdown=report,
     )
-    print(f"{DATASET_NAME}: {len(words)} words -> {OUT_FILE}")
+    print(f"{DATASET_NAME} v{DATASET_VERSION}: {len(words)} words -> {out_dir}")
 
 
 if __name__ == "__main__":

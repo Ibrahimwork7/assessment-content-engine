@@ -56,10 +56,12 @@ cp .env.example .env
 
 ## Datasets
 
-Raw datasets live in `data/raw/` (unmodified originals, untracked) and cleaned versions in
-`data/processed/` (untracked, regenerated deterministically). Provenance, licenses, and cleaning
-statistics for every dataset are committed in `data/metadata/`. Cleaning is done by the
-standalone scripts in `scripts/`:
+Raw datasets live in `data/raw/` (unmodified originals, untracked). Each standalone script in
+`scripts/` cleans its dataset and exports versioned production outputs to
+`data/processed/<name>/v<version>/` (untracked, regenerated deterministically) in Parquet, CSV,
+and JSON, together with a `manifest.json` (versions, source, license, per-file SHA-256, record
+counts, cleaning statistics) and a human-readable `cleaning_report.md`. Committed copies of every
+manifest and cleaning report live in `data/metadata/<name>/`.
 
 ```bash
 uv run python scripts/clean_word_search.py
@@ -67,8 +69,9 @@ uv run python scripts/clean_crossword_answers.py
 uv run python scripts/clean_crossword_clues.py
 ```
 
-Repeated runs produce byte-identical outputs. All sources are license-verified for commercial
-use (Unlicense, MIT, WordNet 3.0; see the metadata files for details and required notices).
+Repeated runs produce byte-identical CSV/JSON outputs (Parquet is content-identical; the writer
+versions are recorded in each manifest). All sources are license-verified for commercial use
+(Unlicense, MIT, WordNet 3.0; see the manifests for details and required notices).
 
 ## Project Status
 

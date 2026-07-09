@@ -1,0 +1,43 @@
+{
+  "cleaning": {
+    "blank_removed": 0,
+    "duplicates_removed": 0,
+    "invalid_removed": 10047
+  },
+  "columns": [
+    "answer",
+    "score",
+    "length"
+  ],
+  "dataset_name": "crossword_answers",
+  "dataset_version": "1.0.0",
+  "download_date": "2026-07-08",
+  "files": {
+    "crossword_answers.csv": {
+      "bytes": 9461659,
+      "sha256": "92eaff1497f698b45864aff010fd65ff5d0f9c09e3a51124625f0631bc7a4e2f"
+    },
+    "crossword_answers.json": {
+      "bytes": 37899751,
+      "sha256": "dbfb70312134edc023b71fb663699f62f433deac77a4c8b5ddee1f9df9007af2"
+    },
+    "crossword_answers.parquet": {
+      "bytes": 4846679,
+      "sha256": "40e04e36f895bf5f92aafb6fe4e24ac1bb2fb2bfc3d97e000337361b7109d757"
+    }
+  },
+  "generated_by": "scripts/clean_crossword_answers.py",
+  "license": "MIT",
+  "license_url": "https://github.com/Crossword-Nexus/collaborative-word-list/blob/main/LICENSE",
+  "pipeline_version": "2.0.0",
+  "raw_file": "data/raw/crossword/xwordlist.dict",
+  "raw_record_count": 567657,
+  "raw_sha256": "a945a839a5f1e6f48caf9c8de446e5cd85f3567d7f62afcf54c6b738e8906ff4",
+  "record_count": 557610,
+  "schema_version": "1.0.0",
+  "source_url": "https://raw.githubusercontent.com/Crossword-Nexus/collaborative-word-list/main/xwordlist.dict",
+  "writer_versions": {
+    "pandas": "3.0.3",
+    "pyarrow": "24.0.0"
+  }
+}
