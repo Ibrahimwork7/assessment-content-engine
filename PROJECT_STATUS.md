@@ -7,6 +7,7 @@ Phases 10-17 in progress (puzzle generation -> analysis -> difficulty -> API), o
 ## Completed Tasks (Phases 10+)
 
 - Phase 10 — Word Search generator: generators/word_search.py — WordSearchConfig (grid_size, word_count), build_word_search (pure placement across 8 directions, overlap only on matching letters, retry on collision, random fill) returning WordSearchPuzzle; generate_word_search reads via registry and verifies validation + integrity before loading candidates. Difficulty not assigned here.
+- Phase 11 — Word Search analysis: analyzers/word_search.py — WordSearchStats dataclass (grid size, word count, avg/longest/shortest length, overlap count/percentage, hidden-letter density, diagonal/backward words); analyze_word_search computes them; word_search_difficulty maps them to a Difficulty band. Difficulty from the puzzle, not the dataset.
 
 ## Completed Tasks
 
