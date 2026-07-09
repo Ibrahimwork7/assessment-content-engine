@@ -2,7 +2,11 @@
 
 ## Current Task
 
-Phase 10 — planning, awaiting approval. (Phase 9 dataset integrity verification complete.)
+Phases 10-17 in progress (puzzle generation -> analysis -> difficulty -> API), one commit per phase.
+
+## Completed Tasks (Phases 10+)
+
+- Phase 10 — Word Search generator: generators/word_search.py — WordSearchConfig (grid_size, word_count), build_word_search (pure placement across 8 directions, overlap only on matching letters, retry on collision, random fill) returning WordSearchPuzzle; generate_word_search reads via registry and verifies validation + integrity before loading candidates. Difficulty not assigned here.
 
 ## Completed Tasks
 
