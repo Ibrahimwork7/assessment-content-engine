@@ -119,6 +119,15 @@ rather than recomputing them. `RegistryEntry.statistics_path` locates the commit
 are descriptive statistics only — difficulty is a property of a generated puzzle, not of a
 dataset record.
 
+## Integrity Verification
+
+`src/assessment_content_engine/integrity.py` confirms a dataset's generated artifacts are present
+and unchanged. It never raises — `verify_artifacts`, `verify_dataset`, and `verify_all_datasets`
+return an `IntegrityReport` listing every failed file so all problems surface in one run. Six
+artifacts are checked per dataset: the exported parquet/csv/json against the SHA-256 values in
+`manifest.json`, and `manifest.json`/`statistics.json`/`cleaning_report.md` against their
+committed `data/metadata/` copies. Raw datasets are external inputs and are not verified.
+
 ## Project Status
 
 See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the task roadmap, completed work, and recorded decisions.
