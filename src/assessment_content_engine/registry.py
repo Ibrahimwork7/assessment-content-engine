@@ -76,6 +76,11 @@ class RegistryEntry:
         """The directory holding this dataset version's exported files."""
         return PROCESSED_DATA_DIR / self.name / f"v{self.version.version}"
 
+    @property
+    def statistics_path(self) -> Path:
+        """The committed statistics.json for this dataset (beside its manifest)."""
+        return self.manifest_path.parent / "statistics.json"
+
     def file_paths(self) -> tuple[Path, ...]:
         """The expected on-disk locations of the exported files (not read here)."""
         return tuple(self.version_dir / file.name for file in self.files)

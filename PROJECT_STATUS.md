@@ -2,7 +2,7 @@
 
 ## Current Task
 
-Phase 8 reframed to a Dataset Analysis Framework (descriptive statistics, NOT difficulty classification) — planning, awaiting approval. Sudoku dataset integrated.
+Phase 9 — Dataset Integrity Verification: planning, awaiting approval. (Phase 8 dataset analysis framework complete; Sudoku integrated.)
 
 ## Completed Tasks
 
@@ -18,6 +18,7 @@ Phase 8 reframed to a Dataset Analysis Framework (descriptive statistics, NOT di
 - Phase 6 — Dataset registry foundation: registry.py — declarative table (assessment type, source name, active/deprecated status) combined with discovery from committed manifest.json files; RegistryEntry with file locations/checksums/counts and plain query functions (get_dataset, datasets_for_type, active_datasets); metadata and discovery only, no dataset loading.
 - Phase 7 — Validation framework: validation.py — stdlib csv.DictReader streaming, per-dataset row validators (fields, types, length match, allowed values) plus dataset-specific duplicate rules (word/answer unique; clues unique only on (answer, clue) pairs), returning a single ValidationSummary; validate_csv / validate_dataset plain functions, no new dependencies.
 - Sudoku integration: imported Ritvik19/Sudoku-Dataset (Apache-2.0) raw into data/raw/sudoku/ (2.1GB, gitignored); scripts/clean_sudoku.py samples 1,000,000 unique valid puzzles deterministically and exports Parquet/CSV/JSON with manifest + cleaning_report following the existing pattern; registered in registry (AssessmentType.SUDOKU); validate_sudoku_row added to the validation framework; all three assessment types now supported.
+- Phase 8 — Dataset analysis framework: scripts/dataset_analysis.py computes descriptive statistics (length/score/clue distributions, part-of-speech counts, clues-per-answer) from the cleaned frame; export_dataset persists them as statistics.json beside manifest.json (version dir + committed data/metadata/<name>/); RegistryEntry.statistics_path exposes them for the future generator. Descriptive only — no difficulty classification, datasets unchanged.
 
 ## Pending Tasks
 

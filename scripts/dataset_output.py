@@ -19,6 +19,7 @@ from importlib.metadata import version as package_version
 from pathlib import Path
 
 import pandas as pd
+from dataset_analysis import compute_statistics
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
@@ -78,10 +79,14 @@ def export_dataset(
     }
     manifest_text = json.dumps(manifest, indent=2, sort_keys=True) + "\n"
 
+    statistics = compute_statistics(frame, name)
+    statistics_text = json.dumps(statistics, indent=2, sort_keys=True) + "\n"
+
     docs_dir = METADATA_DIR / name
     docs_dir.mkdir(parents=True, exist_ok=True)
     for target in (out_dir, docs_dir):
         (target / "manifest.json").write_text(manifest_text, encoding="utf-8", newline="\n")
+        (target / "statistics.json").write_text(statistics_text, encoding="utf-8", newline="\n")
         (target / "cleaning_report.md").write_text(
             report_markdown, encoding="utf-8", newline="\n"
         )

@@ -31,7 +31,7 @@ addopts = [
   "--strict-config",
   "--strict-markers",
 ]
-pythonpath = ["src"]
+pythonpath = ["src", "scripts"]
 testpaths = ["tests"]
 
 [tool.ruff]

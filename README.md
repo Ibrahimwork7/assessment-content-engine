@@ -109,6 +109,16 @@ many clues, so only duplicate `(answer, clue)` pairs are rejected). It returns a
 `ValidationSummary`. Use `validate_csv(path, dataset_name)` directly or `validate_dataset(entry)`
 with a registry entry.
 
+## Dataset Statistics
+
+`scripts/dataset_analysis.py` computes descriptive statistics for each dataset (length, score,
+and clue-count distributions, part-of-speech counts, clues-per-answer). During preparation these
+are written as `statistics.json` beside each `manifest.json` (both in the version directory and
+the committed `data/metadata/<name>/`), so the future puzzle generator reads them as metadata
+rather than recomputing them. `RegistryEntry.statistics_path` locates the committed file. These
+are descriptive statistics only — difficulty is a property of a generated puzzle, not of a
+dataset record.
+
 ## Project Status
 
 See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the task roadmap, completed work, and recorded decisions.
