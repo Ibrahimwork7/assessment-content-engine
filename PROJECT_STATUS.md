@@ -2,7 +2,7 @@
 
 ## Current Task
 
-Phase 6 — planning, awaiting approval. (Phase 5 domain model foundation complete.)
+Phase 7 — planning, awaiting approval. (Phase 6 dataset registry foundation complete.)
 
 ## Completed Tasks
 
@@ -15,6 +15,7 @@ Phase 6 — planning, awaiting approval. (Phase 5 domain model foundation comple
 - Phase 3 — Dataset Preparation: word_search, crossword_answers, and crossword_clues exported as versioned Parquet/CSV/JSON with manifest.json and cleaning_report.md per dataset (pandas/pyarrow); manifests supersede the earlier flat metadata JSONs.
 - Phase 4 — FastAPI application foundation: create_app() factory, lifespan wiring core Settings + logging, EngineError->HTTP exception handlers (no internal detail leakage), single GET /health endpoint, uvicorn entry point in main.py.
 - Phase 5 — Domain model foundation: canonical frozen dataclasses in domain/ (Sudoku, Word Search, Crossword puzzles plus shared DatasetMetadata/DatasetVersion/Manifest/SourceInfo/LicenseInfo/FileChecksum/ValidationSummary/ExportSummary); structural validation only, raising core DataValidationError; no Pydantic in the domain layer.
+- Phase 6 — Dataset registry foundation: registry.py — declarative table (assessment type, source name, active/deprecated status) combined with discovery from committed manifest.json files; RegistryEntry with file locations/checksums/counts and plain query functions (get_dataset, datasets_for_type, active_datasets); metadata and discovery only, no dataset loading.
 
 ## Pending Tasks
 
@@ -71,6 +72,7 @@ Phase 6 — planning, awaiting approval. (Phase 5 domain model foundation comple
 
 ## Known Issues
 
+- The on-disk manifest.json (flat, written by scripts/dataset_output.py) does not match the shape of the domain Manifest/DatasetMetadata models (no created_at, no distinct source name). The registry reads the flat manifest directly and takes the source name from its declarative table. Reconciling the two manifest shapes is deferred.
 - The project is not yet pip-installable (src/ layout, no build backend). Tests resolve the package via `pythonpath = ["src"]`; the Uvicorn entry point must be run as `PYTHONPATH=src uv run python -m assessment_content_engine.main`. Making the package installable is a deferred packaging decision.
 - FastAPI's TestClient emits a deprecation warning suggesting `httpx2`; we keep the standard `httpx` (the suggested replacement was not a verified package). Non-fatal.
 

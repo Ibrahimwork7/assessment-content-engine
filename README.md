@@ -88,6 +88,15 @@ business logic:
 Pydantic is used only for environment configuration (`core.config`); the domain layer is plain
 dataclasses, kept deliberately simple.
 
+## Dataset Registry
+
+`src/assessment_content_engine/registry.py` is the single source of truth for the datasets the
+engine knows about. A declarative table records each dataset's assessment type, source name, and
+active/deprecated status; the rest of each entry (version, schema version, record count, file
+locations, and checksums) is discovered from the committed `manifest.json` files. The registry
+reports metadata only — it does not load dataset contents. Plain functions provide lookup and
+filtering: `build_registry`, `get_dataset`, `datasets_for_type`, `active_datasets`.
+
 ## Project Status
 
 See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the task roadmap, completed work, and recorded decisions.
