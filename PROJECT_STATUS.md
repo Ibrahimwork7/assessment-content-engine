@@ -2,7 +2,7 @@
 
 ## Current Task
 
-FastAPI application foundation — planning, awaiting approval. (Phase 3 Dataset Preparation complete.)
+Phase 5 — planning, awaiting approval. (Phase 4 FastAPI application foundation complete.)
 
 ## Completed Tasks
 
@@ -13,6 +13,7 @@ FastAPI application foundation — planning, awaiting approval. (Phase 3 Dataset
 - Dataset Preparation — Word Search and Crossword Puzzle datasets acquired, license-verified, cleaned deterministically, metadata generated (Sudoku data acquired separately by owner).
 - Task 2 — Core infrastructure: configuration (pydantic-settings), secure paths with safe_join, UTC logging, error hierarchy, streaming SHA-256 hashing; full unit test coverage.
 - Phase 3 — Dataset Preparation: word_search, crossword_answers, and crossword_clues exported as versioned Parquet/CSV/JSON with manifest.json and cleaning_report.md per dataset (pandas/pyarrow); manifests supersede the earlier flat metadata JSONs.
+- Phase 4 — FastAPI application foundation: create_app() factory, lifespan wiring core Settings + logging, EngineError->HTTP exception handlers (no internal detail leakage), single GET /health endpoint, uvicorn entry point in main.py.
 
 ## Pending Tasks
 
@@ -69,7 +70,8 @@ FastAPI application foundation — planning, awaiting approval. (Phase 3 Dataset
 
 ## Known Issues
 
-None.
+- The project is not yet pip-installable (src/ layout, no build backend). Tests resolve the package via `pythonpath = ["src"]`; the Uvicorn entry point must be run as `PYTHONPATH=src uv run python -m assessment_content_engine.main`. Making the package installable is a deferred packaging decision.
+- FastAPI's TestClient emits a deprecation warning suggesting `httpx2`; we keep the standard `httpx` (the suggested replacement was not a verified package). Non-fatal.
 
 ## Next Steps
 

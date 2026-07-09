@@ -13,10 +13,12 @@ dependencies = [
   "pandas>=3.0.3",
   "pyarrow>=24.0.0",
   "pydantic-settings>=2.14.2",
+  "uvicorn>=0.51.0",
 ]
 
 [dependency-groups]
 dev = [
+  "httpx>=0.28.1",
   "mypy>=1.17.0",
   "pandas-stubs>=3.0.3.260530",
   "pytest>=8.4.0",
