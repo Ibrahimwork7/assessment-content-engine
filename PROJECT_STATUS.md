@@ -2,7 +2,7 @@
 
 ## Current Task
 
-Phase 5 — planning, awaiting approval. (Phase 4 FastAPI application foundation complete.)
+Phase 6 — planning, awaiting approval. (Phase 5 domain model foundation complete.)
 
 ## Completed Tasks
 
@@ -14,6 +14,7 @@ Phase 5 — planning, awaiting approval. (Phase 4 FastAPI application foundation
 - Task 2 — Core infrastructure: configuration (pydantic-settings), secure paths with safe_join, UTC logging, error hierarchy, streaming SHA-256 hashing; full unit test coverage.
 - Phase 3 — Dataset Preparation: word_search, crossword_answers, and crossword_clues exported as versioned Parquet/CSV/JSON with manifest.json and cleaning_report.md per dataset (pandas/pyarrow); manifests supersede the earlier flat metadata JSONs.
 - Phase 4 — FastAPI application foundation: create_app() factory, lifespan wiring core Settings + logging, EngineError->HTTP exception handlers (no internal detail leakage), single GET /health endpoint, uvicorn entry point in main.py.
+- Phase 5 — Domain model foundation: canonical frozen dataclasses in domain/ (Sudoku, Word Search, Crossword puzzles plus shared DatasetMetadata/DatasetVersion/Manifest/SourceInfo/LicenseInfo/FileChecksum/ValidationSummary/ExportSummary); structural validation only, raising core DataValidationError; no Pydantic in the domain layer.
 
 ## Pending Tasks
 

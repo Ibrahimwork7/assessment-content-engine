@@ -73,6 +73,21 @@ Repeated runs produce byte-identical CSV/JSON outputs (Parquet is content-identi
 versions are recorded in each manifest). All sources are license-verified for commercial use
 (Unlicense, MIT, WordNet 3.0; see the manifests for details and required notices).
 
+## Domain Models
+
+`src/assessment_content_engine/domain/` holds the canonical data structures shared across
+validation, storage, export, the pipeline, and the API. They are frozen `dataclasses` that
+validate their own structure on construction (raising `DataValidationError`) and contain no
+business logic:
+
+- Assessment models: `SudokuPuzzle`, `WordSearchPuzzle` (+ `WordPlacement`), `CrosswordPuzzle`
+  (+ `CrosswordClue`).
+- Shared models: `DatasetMetadata`, `DatasetVersion`, `Manifest`, `SourceInfo`, `LicenseInfo`,
+  `FileChecksum`, `ValidationSummary`, `ExportSummary`.
+
+Pydantic is used only for environment configuration (`core.config`); the domain layer is plain
+dataclasses, kept deliberately simple.
+
 ## Project Status
 
 See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the task roadmap, completed work, and recorded decisions.
