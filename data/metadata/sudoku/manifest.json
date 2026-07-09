@@ -1,0 +1,44 @@
+{
+  "cleaning": {
+    "duplicates_removed": 0,
+    "invalid_removed": 0,
+    "rows_scanned": 1000000,
+    "sample_target": 1000000
+  },
+  "columns": [
+    "puzzle",
+    "solution",
+    "clue_count"
+  ],
+  "dataset_name": "sudoku",
+  "dataset_version": "1.0.0",
+  "download_date": "2026-07-08",
+  "files": {
+    "sudoku.csv": {
+      "bytes": 167000027,
+      "sha256": "163fa81d22fa468846c52be23ace3dba853aafafad5f507ca892e3fe3f6f0898"
+    },
+    "sudoku.json": {
+      "bytes": 227000002,
+      "sha256": "eee4ae15d8b6daf7d58c365506c35981c7dbfc3234ac1c3933f0e2c35edb9aa8"
+    },
+    "sudoku.parquet": {
+      "bytes": 109345298,
+      "sha256": "a01ab2a5197c359aa2cad638b8a1d0f7842783a64dfc0f0ca529eb50a6d43a9d"
+    }
+  },
+  "generated_by": "scripts/clean_sudoku.py",
+  "license": "Apache-2.0",
+  "license_url": "https://www.apache.org/licenses/LICENSE-2.0",
+  "pipeline_version": "2.0.0",
+  "raw_file": "data/raw/sudoku/sudoku.parquet",
+  "raw_record_count": 16389552,
+  "raw_sha256": "c67780404ff7b82a4f9fc84bbff3aa20fecba47e6d3356374e03d58d090fffdb",
+  "record_count": 1000000,
+  "schema_version": "1.0.0",
+  "source_url": "https://huggingface.co/datasets/Ritvik19/Sudoku-Dataset",
+  "writer_versions": {
+    "pandas": "3.0.3",
+    "pyarrow": "24.0.0"
+  }
+}

@@ -2,7 +2,7 @@
 
 ## Current Task
 
-Phase 8 — Difficulty Classification: planning, awaiting approval. (Phase 7 validation framework complete.)
+Phase 8 reframed to a Dataset Analysis Framework (descriptive statistics, NOT difficulty classification) — planning, awaiting approval. Sudoku dataset integrated.
 
 ## Completed Tasks
 
@@ -17,6 +17,7 @@ Phase 8 — Difficulty Classification: planning, awaiting approval. (Phase 7 val
 - Phase 5 — Domain model foundation: canonical frozen dataclasses in domain/ (Sudoku, Word Search, Crossword puzzles plus shared DatasetMetadata/DatasetVersion/Manifest/SourceInfo/LicenseInfo/FileChecksum/ValidationSummary/ExportSummary); structural validation only, raising core DataValidationError; no Pydantic in the domain layer.
 - Phase 6 — Dataset registry foundation: registry.py — declarative table (assessment type, source name, active/deprecated status) combined with discovery from committed manifest.json files; RegistryEntry with file locations/checksums/counts and plain query functions (get_dataset, datasets_for_type, active_datasets); metadata and discovery only, no dataset loading.
 - Phase 7 — Validation framework: validation.py — stdlib csv.DictReader streaming, per-dataset row validators (fields, types, length match, allowed values) plus dataset-specific duplicate rules (word/answer unique; clues unique only on (answer, clue) pairs), returning a single ValidationSummary; validate_csv / validate_dataset plain functions, no new dependencies.
+- Sudoku integration: imported Ritvik19/Sudoku-Dataset (Apache-2.0) raw into data/raw/sudoku/ (2.1GB, gitignored); scripts/clean_sudoku.py samples 1,000,000 unique valid puzzles deterministically and exports Parquet/CSV/JSON with manifest + cleaning_report following the existing pattern; registered in registry (AssessmentType.SUDOKU); validate_sudoku_row added to the validation framework; all three assessment types now supported.
 
 ## Pending Tasks
 
@@ -73,6 +74,7 @@ Phase 8 — Difficulty Classification: planning, awaiting approval. (Phase 7 val
 
 ## Known Issues
 
+- A parallel session committed a difficulty-classification module (commit 37d2deb: src/assessment_content_engine/difficulty.py + tests/unit/test_difficulty.py) that classifies words Easy/Medium/Hard — contradicting the decision that difficulty belongs to generated puzzles, not datasets. Per owner request it is left untouched pending later review (refactor or remove). It fails the project's ruff/mypy gates, so both files are quarantined via extend-exclude/exclude in pyproject.toml. Do not build on it until reviewed.
 - crossword_clues v1.0.0 contains 3 duplicate (answer, clue) pairs (DOWNFIELD, EASTERLY, SOUTHERLY) that differ only by part_of_speech, because the Phase 3 cleaning deduplicated on (answer, clue, part_of_speech) rather than (answer, clue). The validation framework correctly flags them. Fix requires a Phase 3 re-clean (tighten the dedup key and bump the dataset version); deferred.
 - The on-disk manifest.json (flat, written by scripts/dataset_output.py) does not match the shape of the domain Manifest/DatasetMetadata models (no created_at, no distinct source name). The registry reads the flat manifest directly and takes the source name from its declarative table. Reconciling the two manifest shapes is deferred.
 - The project is not yet pip-installable (src/ layout, no build backend). Tests resolve the package via `pythonpath = ["src"]`; the Uvicorn entry point must be run as `PYTHONPATH=src uv run python -m assessment_content_engine.main`. Making the package installable is a deferred packaging decision.

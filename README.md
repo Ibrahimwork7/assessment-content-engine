@@ -6,6 +6,8 @@ Assessment Content Engine is a standalone production application for building, v
 - Word Search
 - Crossword Puzzle
 
+All three datasets are prepared, cleaned, versioned, and registered.
+
 The application is designed as a secure, modular data engineering system with a future FastAPI backend and Supabase-backed application metadata layer. The first implementation is local-first and operated by the project owner. Authentication, Supabase integration, API routes, and cloud-backed storage are deferred until their approved implementation tasks.
 
 ## Production Principles

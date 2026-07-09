@@ -84,6 +84,7 @@ class RegistryEntry:
 # The datasets the engine knows about. Adding a prepared dataset means adding a
 # line here; the rest of its metadata comes from its manifest.
 DECLARED_DATASETS: tuple[DatasetDeclaration, ...] = (
+    DatasetDeclaration("sudoku", AssessmentType.SUDOKU, "Ritvik19/Sudoku-Dataset (HuggingFace)"),
     DatasetDeclaration("word_search", AssessmentType.WORD_SEARCH, "dwyl/english-words"),
     DatasetDeclaration(
         "crossword_answers",

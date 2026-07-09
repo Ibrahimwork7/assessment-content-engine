@@ -103,7 +103,7 @@ def test_default_registry_matches_committed_manifests() -> None:
     """The three real, committed manifests parse into a valid registry."""
     registry = build_registry()
     names = {entry.name for entry in registry}
-    assert names == {"word_search", "crossword_answers", "crossword_clues"}
+    assert names == {"sudoku", "word_search", "crossword_answers", "crossword_clues"}
     assert {decl.name for decl in DECLARED_DATASETS} == names
     for entry in registry:
         assert entry.record_count > 0

@@ -27,6 +27,8 @@ Row = Mapping[str, str | None]
 
 MAX_ERRORS = 50  # cap the messages kept in a summary; counts stay exact
 PARTS_OF_SPEECH = frozenset({"noun", "verb", "adjective", "adverb"})
+SUDOKU_CELLS = 81
+SUDOKU_MIN_CLUES = 17
 
 
 def _field(row: Row, name: str) -> str:
@@ -54,6 +56,25 @@ def validate_word_search_row(row: Row) -> None:
         raise DataValidationError(f"word {word!r} must be lowercase ascii letters")
     if length != len(word):
         raise DataValidationError(f"length {length} does not match word {word!r}")
+
+
+def validate_sudoku_row(row: Row) -> None:
+    puzzle = _field(row, "puzzle")
+    solution = _field(row, "solution")
+    clue_count = _as_int(_field(row, "clue_count"), "clue_count")
+    if not (len(puzzle) == SUDOKU_CELLS and puzzle.isascii() and puzzle.isdigit()):
+        raise DataValidationError(f"puzzle must be {SUDOKU_CELLS} digits")
+    if not (
+        len(solution) == SUDOKU_CELLS
+        and solution.isascii()
+        and solution.isdigit()
+        and "0" not in solution
+    ):
+        raise DataValidationError(f"solution must be {SUDOKU_CELLS} digits with no blanks")
+    if clue_count != SUDOKU_CELLS - puzzle.count("0"):
+        raise DataValidationError(f"clue_count {clue_count} does not match the puzzle")
+    if clue_count < SUDOKU_MIN_CLUES:
+        raise DataValidationError(f"sudoku must have at least {SUDOKU_MIN_CLUES} clues")
 
 
 def validate_crossword_answer_row(row: Row) -> None:
@@ -86,6 +107,10 @@ def validate_crossword_clue_row(row: Row) -> None:
 # --- Dataset-specific duplicate keys ---
 
 
+def _puzzle_key(row: Row) -> object:
+    return _field(row, "puzzle")
+
+
 def _word_key(row: Row) -> object:
     return _field(row, "word")
 
@@ -102,6 +127,7 @@ def _answer_clue_key(row: Row) -> object:
 # the word; Crossword Answers on the answer; Crossword Clues only on the whole
 # (answer, clue) pair, so an answer may appear in many different clues.
 _DATASET_RULES: dict[str, tuple[Callable[[Row], None], Callable[[Row], object]]] = {
+    "sudoku": (validate_sudoku_row, _puzzle_key),
     "word_search": (validate_word_search_row, _word_key),
     "crossword_answers": (validate_crossword_answer_row, _answer_key),
     "crossword_clues": (validate_crossword_clue_row, _answer_clue_key),
