@@ -2,7 +2,7 @@
 
 ## Current Task
 
-Phase 7 — planning, awaiting approval. (Phase 6 dataset registry foundation complete.)
+Phase 8 — Difficulty Classification: planning, awaiting approval. (Phase 7 validation framework complete.)
 
 ## Completed Tasks
 
@@ -16,6 +16,7 @@ Phase 7 — planning, awaiting approval. (Phase 6 dataset registry foundation co
 - Phase 4 — FastAPI application foundation: create_app() factory, lifespan wiring core Settings + logging, EngineError->HTTP exception handlers (no internal detail leakage), single GET /health endpoint, uvicorn entry point in main.py.
 - Phase 5 — Domain model foundation: canonical frozen dataclasses in domain/ (Sudoku, Word Search, Crossword puzzles plus shared DatasetMetadata/DatasetVersion/Manifest/SourceInfo/LicenseInfo/FileChecksum/ValidationSummary/ExportSummary); structural validation only, raising core DataValidationError; no Pydantic in the domain layer.
 - Phase 6 — Dataset registry foundation: registry.py — declarative table (assessment type, source name, active/deprecated status) combined with discovery from committed manifest.json files; RegistryEntry with file locations/checksums/counts and plain query functions (get_dataset, datasets_for_type, active_datasets); metadata and discovery only, no dataset loading.
+- Phase 7 — Validation framework: validation.py — stdlib csv.DictReader streaming, per-dataset row validators (fields, types, length match, allowed values) plus dataset-specific duplicate rules (word/answer unique; clues unique only on (answer, clue) pairs), returning a single ValidationSummary; validate_csv / validate_dataset plain functions, no new dependencies.
 
 ## Pending Tasks
 
@@ -72,6 +73,7 @@ Phase 7 — planning, awaiting approval. (Phase 6 dataset registry foundation co
 
 ## Known Issues
 
+- crossword_clues v1.0.0 contains 3 duplicate (answer, clue) pairs (DOWNFIELD, EASTERLY, SOUTHERLY) that differ only by part_of_speech, because the Phase 3 cleaning deduplicated on (answer, clue, part_of_speech) rather than (answer, clue). The validation framework correctly flags them. Fix requires a Phase 3 re-clean (tighten the dedup key and bump the dataset version); deferred.
 - The on-disk manifest.json (flat, written by scripts/dataset_output.py) does not match the shape of the domain Manifest/DatasetMetadata models (no created_at, no distinct source name). The registry reads the flat manifest directly and takes the source name from its declarative table. Reconciling the two manifest shapes is deferred.
 - The project is not yet pip-installable (src/ layout, no build backend). Tests resolve the package via `pythonpath = ["src"]`; the Uvicorn entry point must be run as `PYTHONPATH=src uv run python -m assessment_content_engine.main`. Making the package installable is a deferred packaging decision.
 - FastAPI's TestClient emits a deprecation warning suggesting `httpx2`; we keep the standard `httpx` (the suggested replacement was not a verified package). Non-fatal.

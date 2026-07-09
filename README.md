@@ -97,6 +97,16 @@ locations, and checksums) is discovered from the committed `manifest.json` files
 reports metadata only — it does not load dataset contents. Plain functions provide lookup and
 filtering: `build_registry`, `get_dataset`, `datasets_for_type`, `active_datasets`.
 
+## Validation
+
+`src/assessment_content_engine/validation.py` validates the record banks (not assembled puzzles).
+It streams a dataset's CSV with the standard-library `csv.DictReader` and applies two levels of
+checks: per-row validation (required fields, types, length agreement, allowed values) and
+dataset-wide duplicate rules (words and answers must be unique; a crossword answer may appear in
+many clues, so only duplicate `(answer, clue)` pairs are rejected). It returns a single
+`ValidationSummary`. Use `validate_csv(path, dataset_name)` directly or `validate_dataset(entry)`
+with a registry entry.
+
 ## Project Status
 
 See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the task roadmap, completed work, and recorded decisions.
