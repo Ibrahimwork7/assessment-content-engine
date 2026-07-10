@@ -8,8 +8,6 @@ from assessment_content_engine.domain import CrosswordClue, CrosswordPuzzle, Dif
 from assessment_content_engine.gui.services.puzzle_service import PuzzleService
 from assessment_content_engine.gui.state.session_state import SessionState
 from assessment_content_engine.gui.views.crossword_view import (
-    _PAUSED_PAGE,
-    _PLAY_PAGE,
     CrosswordView,
     format_clue,
     split_clues,
@@ -85,7 +83,6 @@ def test_refresh_loads_crossword_via_service(qapp: QApplication) -> None:
     assert view._state.current_puzzle is not None
     assert view._state.current_puzzle.puzzle_id == "crossword:test"
     assert len(view._board._cells) == 9
-    assert view._stack.currentIndex() == _PLAY_PAGE
     assert view._progress.text() == "Solved 0 of 2"
 
 
@@ -110,15 +107,7 @@ def test_completion_records_and_navigates_to_result(qapp: QApplication) -> None:
     assert events == ["complete"]
 
 
-def test_pause_and_resume(qapp: QApplication) -> None:
+def test_view_has_no_pause_control(qapp: QApplication) -> None:
     view, _service, _events = _make_view()
     view.refresh()
-
-    view._toggle_pause()
-    assert view._paused
-    assert view._stack.currentIndex() == _PAUSED_PAGE
-    assert not view._board._cells[(0, 0)].isEnabled()
-
-    view._toggle_pause()
-    assert not view._paused
-    assert view._stack.currentIndex() == _PLAY_PAGE
+    assert not hasattr(view, "_pause_button")

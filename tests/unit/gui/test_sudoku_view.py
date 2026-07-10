@@ -10,7 +10,6 @@ from assessment_content_engine.gui.state.session_state import SessionState
 from assessment_content_engine.gui.views.sudoku_view import (
     _BOARD_PAGE,
     _COMPLETED_PAGE,
-    _PAUSED_PAGE,
     SudokuView,
     _format_time,
 )
@@ -59,7 +58,11 @@ def _state() -> SessionState:
     return SessionState(selected_game=Game.SUDOKU, selected_difficulty=Difficulty.EASY)
 
 
-def _make_view(grid: tuple[tuple[int, ...], ...]) -> tuple[SudokuView, _StubService, list[str]]:
+def _make_view(
+    grid: tuple[tuple[int, ...], ...],
+    *,
+    max_focus_violations: int = 3,
+) -> tuple[SudokuView, _StubService, list[str]]:
     service = _StubService(grid)
     events: list[str] = []
     view = SudokuView(
@@ -67,6 +70,7 @@ def _make_view(grid: tuple[tuple[int, ...], ...]) -> tuple[SudokuView, _StubServ
         service,
         on_back=lambda: events.append("back"),
         on_return_to_games=lambda: events.append("games"),
+        max_focus_violations=max_focus_violations,
     )
     return view, service, events
 
@@ -85,16 +89,23 @@ def test_refresh_loads_puzzle_via_service(qapp: QApplication) -> None:
     assert view._stack.currentIndex() == _BOARD_PAGE
 
 
-def test_pause_and_resume(qapp: QApplication) -> None:
+def test_sudoku_controls_include_no_pause_button(qapp: QApplication) -> None:
     view, _service, _events = _make_view(NEAR_SOLVED)
     view.refresh()
-    view._toggle_pause()
-    assert view._paused
-    assert view._stack.currentIndex() == _PAUSED_PAGE
-    assert all(not cell.isEnabled() for cell in view._board._cells.values())
-    view._toggle_pause()
-    assert not view._paused
-    assert view._stack.currentIndex() == _BOARD_PAGE
+    assert not hasattr(view, "_pause_button")
+
+
+def test_keypad_eraser_and_undo_update_selected_cell(qapp: QApplication) -> None:
+    view, _service, _events = _make_view(NEAR_SOLVED)
+    view.refresh()
+    view._board._select_cell(0, 0)
+
+    view._enter_number(4)
+    assert view._board._cells[(0, 0)].value == 4
+    view._erase()
+    assert view._board._cells[(0, 0)].value == 0
+    view._undo()
+    assert view._board._cells[(0, 0)].value == 4
 
 
 def test_completion_records_and_shows_result(qapp: QApplication) -> None:
@@ -105,7 +116,23 @@ def test_completion_records_and_shows_result(qapp: QApplication) -> None:
     assert view._state.completed
     assert service.completed_ids == ["sudoku:test"]
     assert view._stack.currentIndex() == _COMPLETED_PAGE
-    assert "Result: Solved" in view._result_summary.text()
+    assert "Score:" in view._result_summary.text()
+
+
+def test_focus_loss_warns_then_ends_assessment(qapp: QApplication) -> None:
+    view, service, _events = _make_view(NEAR_SOLVED, max_focus_violations=2)
+    view.refresh()
+
+    view._record_focus_loss()
+    assert view._focus_loss_count == 1
+    assert "Warning" in view._status.text()
+    assert not view._completed
+
+    view._record_focus_loss()
+    assert view._completed
+    assert view._stack.currentIndex() == _COMPLETED_PAGE
+    assert "Assessment ended" in view._result_summary.text()
+    assert service.completed_ids == []
 
 
 def test_return_to_games_callback(qapp: QApplication) -> None:

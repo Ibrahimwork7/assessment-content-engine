@@ -55,7 +55,7 @@ class WordSearchCell(QLabel):
         self._invalid = False
         self.setObjectName("WordSearchCell")
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.setFixedSize(36, 36)
+        self.setFixedSize(48, 48)
         # Let the parent grid receive the mouse events for drag selection.
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self._refresh()
@@ -95,8 +95,8 @@ class WordSearchGrid(QWidget):
         self._paused = False
 
         layout = QGridLayout(self)
-        layout.setContentsMargins(6, 6, 6, 6)
-        layout.setSpacing(2)
+        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setSpacing(4)
         self._layout = layout
 
     def load_grid(self, grid: Grid) -> None:

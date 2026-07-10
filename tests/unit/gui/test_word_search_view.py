@@ -121,11 +121,7 @@ def test_completion_records_and_shows_result(qapp: QApplication) -> None:
     assert events == ["complete"]
 
 
-def test_pause_and_resume(qapp: QApplication) -> None:
+def test_view_has_no_pause_control(qapp: QApplication) -> None:
     view, _service, _events = _make_view()
     view.refresh()
-    view._toggle_pause()
-    assert view._paused
-    assert view._grid._paused
-    view._toggle_pause()
-    assert not view._paused
+    assert not hasattr(view, "_pause_button")

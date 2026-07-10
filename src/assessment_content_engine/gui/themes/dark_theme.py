@@ -213,13 +213,23 @@ def apply_dark_theme(application: QApplication) -> None:
             border-radius: 14px;
         }}
         QLineEdit[fixed="true"] {{
+            min-width: 58px;
+            max-width: 58px;
+            min-height: 58px;
+            max-height: 58px;
             background: #dce8ff;
             color: #06111f;
+            font-size: 24px;
             font-weight: 900;
         }}
         QLineEdit[fixed="false"] {{
+            min-width: 58px;
+            max-width: 58px;
+            min-height: 58px;
+            max-height: 58px;
             background: #f8fbff;
             color: #07111f;
+            font-size: 24px;
             font-weight: 800;
         }}
         QLineEdit[selected="true"] {{
@@ -245,9 +255,9 @@ def apply_dark_theme(application: QApplication) -> None:
         QLabel#WordSearchCell {{
             background: #f8fbff;
             color: #07111f;
-            font-size: 16px;
-            font-weight: 800;
-            border-radius: 4px;
+            font-size: 22px;
+            font-weight: 900;
+            border-radius: 6px;
         }}
         QLabel#WordSearchCell[selected="true"] {{
             background: #bcd4ff;

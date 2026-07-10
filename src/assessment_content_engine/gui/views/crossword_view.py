@@ -9,14 +9,13 @@ from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
-    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
 from assessment_content_engine.core import EngineError
 from assessment_content_engine.domain import CrosswordClue, CrosswordPuzzle, Direction
-from assessment_content_engine.gui.components.buttons import GhostButton, PrimaryButton
+from assessment_content_engine.gui.components.buttons import GhostButton
 from assessment_content_engine.gui.components.cards import PanelCard
 from assessment_content_engine.gui.components.crossword_board import (
     ClueKey,
@@ -30,7 +29,6 @@ from assessment_content_engine.gui.services.puzzle_service import PuzzleService
 from assessment_content_engine.gui.state.session_state import SessionState
 
 _PLAY_PAGE = 0
-_PAUSED_PAGE = 1
 
 
 class _ClueLabel(QLabel):
@@ -91,7 +89,6 @@ class CrosswordView(QWidget):
         self._on_complete = on_complete
         self._board = CrosswordBoard()
         self._timer = GameTimer()
-        self._paused = False
         self._completed = False
         self._clue_labels: dict[ClueKey, _ClueLabel] = {}
         self._active_key: ClueKey | None = None
@@ -102,8 +99,6 @@ class CrosswordView(QWidget):
 
         self._header = ScreenHeader("Crossword", "Loading puzzle...")
 
-        self._pause_button = GhostButton("Pause")
-        self._pause_button.clicked.connect(self._toggle_pause)
         new_button = GhostButton("New Puzzle")
         new_button.clicked.connect(self._load_puzzle)
         back_button = GhostButton("Back")
@@ -113,13 +108,10 @@ class CrosswordView(QWidget):
         controls.setSpacing(14)
         controls.addWidget(self._timer)
         controls.addStretch(1)
-        controls.addWidget(self._pause_button)
         controls.addWidget(new_button)
         controls.addWidget(back_button)
 
-        self._stack = QStackedWidget()
-        self._stack.addWidget(self._build_play_page())
-        self._stack.addWidget(self._build_paused_page())
+        self._play_page = self._build_play_page()
 
         self._status = QLabel("")
         self._status.setObjectName("Muted")
@@ -127,7 +119,7 @@ class CrosswordView(QWidget):
 
         layout.addWidget(self._header)
         layout.addLayout(controls)
-        layout.addWidget(self._stack, 1)
+        layout.addWidget(self._play_page, 1)
         layout.addWidget(self._status)
 
         self._board.active_clue_changed.connect(self._handle_active_clue)
@@ -177,26 +169,6 @@ class CrosswordView(QWidget):
         page_layout.addWidget(clues_panel)
         return page
 
-    def _build_paused_page(self) -> QWidget:
-        page = PanelCard()
-        page_layout = QVBoxLayout(page)
-        page_layout.setContentsMargins(28, 40, 28, 40)
-        page_layout.setSpacing(18)
-        title = QLabel("Paused")
-        title.setObjectName("ScreenTitle")
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        hint = QLabel("The crossword is hidden and input is disabled while paused.")
-        hint.setObjectName("Muted")
-        hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        resume = PrimaryButton("Resume")
-        resume.clicked.connect(self._toggle_pause)
-        page_layout.addStretch(1)
-        page_layout.addWidget(title)
-        page_layout.addWidget(hint)
-        page_layout.addWidget(resume, alignment=Qt.AlignmentFlag.AlignCenter)
-        page_layout.addStretch(1)
-        return page
-
     def _load_puzzle(self) -> None:
         if self._state.selected_game is None or self._state.selected_difficulty is None:
             self._status.setText("Select a game and difficulty first.")
@@ -226,15 +198,11 @@ class CrosswordView(QWidget):
         self._state.completed = False
         self._state.last_error = None
         self._completed = False
-        self._paused = False
         self._completed_keys = set()
         self._active_key = None
 
         self._board.load_puzzle(content)
         self._render_clues(content.clues)
-        self._pause_button.setText("Pause")
-        self._pause_button.setEnabled(True)
-        self._stack.setCurrentIndex(_PLAY_PAGE)
         self._status.setText("Type answers into the grid. Use arrows and Tab to move.")
         self._timer.start()
 
@@ -251,20 +219,6 @@ class CrosswordView(QWidget):
         else:
             self._status.setText("No conflicts.")
 
-    def _toggle_pause(self) -> None:
-        if self._completed:
-            return
-        self._paused = not self._paused
-        self._board.set_paused(self._paused)
-        if self._paused:
-            self._timer.pause()
-            self._pause_button.setText("Resume")
-            self._stack.setCurrentIndex(_PAUSED_PAGE)
-        else:
-            self._timer.resume()
-            self._pause_button.setText("Pause")
-            self._stack.setCurrentIndex(_PLAY_PAGE)
-
     def _complete(self) -> None:
         if self._completed:
             return
@@ -273,7 +227,6 @@ class CrosswordView(QWidget):
         self._board.set_paused(True)
         self._state.elapsed_seconds = self._timer.elapsed_seconds
         self._state.completed = True
-        self._pause_button.setEnabled(False)
 
         puzzle = self._state.current_puzzle
         if puzzle is not None:

@@ -68,6 +68,9 @@ class SudokuBoard(QWidget):
         self._cells: dict[Cell, SudokuCell] = {}
         self._selected: Cell | None = None
         self._paused = False
+        self._history: list[tuple[Cell, int, int]] = []
+        self._last_grid: Grid | None = None
+        self._record_history = True
 
         layout = QGridLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -81,11 +84,15 @@ class SudokuBoard(QWidget):
             for col in range(9):
                 cell = SudokuCell(row, col, grid[row][col])
                 cell.selected.connect(self._select_cell)
-                cell.value_changed.connect(self._handle_value_changed)
+                cell.value_changed.connect(
+                    lambda row=row, col=col: self._handle_value_changed(row, col)
+                )
                 self._cells[(row, col)] = cell
                 self._layout.addWidget(cell, row, col)
         self._selected = None
         self._paused = False
+        self._history = []
+        self._last_grid = self.current_grid()
         self._update_visuals()
 
     def current_grid(self) -> Grid:
@@ -100,6 +107,46 @@ class SudokuBoard(QWidget):
         if self._paused or self._selected is None:
             return
         self._cells[self._selected].set_value(value)
+
+    def erase_selected(self) -> None:
+        """Clear the selected editable cell."""
+        self.set_selected_value(0)
+
+    def undo(self) -> bool:
+        """Undo the most recent editable cell change."""
+        if not self._history:
+            return False
+        cell, previous, _current = self._history.pop()
+        self._selected = cell
+        self._record_history = False
+        try:
+            self._cells[cell].set_value(previous)
+        finally:
+            self._record_history = True
+        self._last_grid = self.current_grid()
+        self._update_visuals()
+        self.changed.emit(len(find_conflicts(self.current_grid())))
+        return True
+
+    def candidates_for_selected(self) -> set[int]:
+        """Return legal candidate numbers for the selected empty cell."""
+        if self._selected is None:
+            return set()
+        row, col = self._selected
+        if self._cells[(row, col)].fixed or self._cells[(row, col)].value != 0:
+            return set()
+
+        grid = self.current_grid()
+        used = set(grid[row])
+        used.update(grid[r][col] for r in range(9))
+        row_start = _box_start(row)
+        col_start = _box_start(col)
+        used.update(
+            grid[r][c]
+            for r in range(row_start, row_start + 3)
+            for c in range(col_start, col_start + 3)
+        )
+        return {value for value in range(1, 10) if value not in used}
 
     def set_paused(self, paused: bool) -> None:
         """Disable board interaction while paused."""
@@ -117,7 +164,15 @@ class SudokuBoard(QWidget):
         self._selected = (row, col)
         self._update_visuals()
 
-    def _handle_value_changed(self) -> None:
+    def _handle_value_changed(self, row: int, col: int) -> None:
+        previous_grid = self._last_grid
+        current_grid = self.current_grid()
+        if self._record_history and previous_grid is not None:
+            previous = previous_grid[row][col]
+            current = current_grid[row][col]
+            if previous != current:
+                self._history.append(((row, col), previous, current))
+        self._last_grid = current_grid
         conflicts = find_conflicts(self.current_grid())
         self.changed.emit(len(conflicts))
         self._update_visuals()
