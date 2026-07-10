@@ -1,8 +1,8 @@
-"""FastAPI application foundation.
+"""FastAPI application.
 
 ``create_app`` builds the application: lifespan wiring for settings/logging,
-exception handlers mapping the core error hierarchy to HTTP responses, and the
-``GET /health`` endpoint. Business routes arrive in their own later phases.
+exception handlers mapping the core error hierarchy to HTTP responses, the
+``GET /health`` endpoint, and the dataset / statistics / generation routes.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from assessment_content_engine import __version__
+from assessment_content_engine.api.routes import router
 from assessment_content_engine.core import (
     ConfigurationError,
     DataValidationError,
@@ -77,4 +78,5 @@ def create_app() -> FastAPI:
             "environment": settings.environment,
         }
 
+    app.include_router(router)
     return app
