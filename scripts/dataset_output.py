@@ -21,6 +21,10 @@ from pathlib import Path
 import pandas as pd
 from dataset_analysis import compute_statistics
 
+from assessment_content_engine.core import IntegrityError
+from assessment_content_engine.integrity import verify_artifacts
+from assessment_content_engine.registry import register_dataset_artifacts
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
 METADATA_DIR = PROJECT_ROOT / "data" / "metadata"
@@ -90,4 +94,16 @@ def export_dataset(
         (target / "cleaning_report.md").write_text(
             report_markdown, encoding="utf-8", newline="\n"
         )
+    integrity_report = verify_artifacts(out_dir, docs_dir)
+    if not integrity_report.ok:
+        failures = ", ".join(
+            f"{failure.path}: {failure.reason}" for failure in integrity_report.failures
+        )
+        raise IntegrityError(f"{name} failed post-export integrity verification: {failures}")
+
+    register_dataset_artifacts(
+        manifest_path=docs_dir / "manifest.json",
+        statistics_path=docs_dir / "statistics.json",
+        version_dir=out_dir,
+    )
     return out_dir

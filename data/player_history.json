@@ -1,0 +1,9 @@
+[
+  {
+    "completed_at": "2026-07-10T06:30:14.538162+00:00",
+    "elapsed_seconds": 9,
+    "game": "sudoku",
+    "puzzle_id": "sudoku:8ba77a520172587a22381e4719af4d9b0b1bcd697f69891bc144cdd7a83a3b43",
+    "user_id": "local-player"
+  }
+]

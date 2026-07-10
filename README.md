@@ -8,7 +8,10 @@ Assessment Content Engine is a standalone production application for building, v
 
 All three datasets are prepared, cleaned, versioned, and registered.
 
-The application is designed as a secure, modular data engineering system with a future FastAPI backend and Supabase-backed application metadata layer. The first implementation is local-first and operated by the project owner. Authentication, Supabase integration, API routes, and cloud-backed storage are deferred until their approved implementation tasks.
+The application is designed as a secure, modular data engineering system with a future FastAPI
+backend and a Supabase-backed application metadata layer. The first implementation is local-first
+and operated by the project owner. Authentication, API routes, and cloud-backed storage are
+deferred until their approved implementation tasks.
 
 ## Production Principles
 
@@ -29,7 +32,7 @@ Core principles:
 - Python: 3.12
 - Package manager: uv
 - Backend: FastAPI, implemented in a later approved task
-- Metadata database: Supabase Postgres, implemented in a later approved task
+- Metadata database: Supabase Postgres for dataset metadata and operational state
 - Authentication: deferred until required
 - Export formats: CSV, JSON, and Parquet, with implementation dependencies added when the export module is built
 
@@ -62,8 +65,9 @@ Raw datasets live in `data/raw/` (unmodified originals, untracked). Each standal
 `scripts/` cleans its dataset and exports versioned production outputs to
 `data/processed/<name>/v<version>/` (untracked, regenerated deterministically) in Parquet, CSV,
 and JSON, together with a `manifest.json` (versions, source, license, per-file SHA-256, record
-counts, cleaning statistics) and a human-readable `cleaning_report.md`. Committed copies of every
-manifest and cleaning report live in `data/metadata/<name>/`.
+counts, cleaning statistics), `statistics.json`, and a human-readable `cleaning_report.md`.
+Committed copies of every manifest, statistics file, and cleaning report live in
+`data/metadata/<name>/`.
 
 ```bash
 uv run python scripts/clean_word_search.py
@@ -99,6 +103,13 @@ locations, and checksums) is discovered from the committed `manifest.json` files
 reports metadata only — it does not load dataset contents. Plain functions provide lookup and
 filtering: `build_registry`, `get_dataset`, `datasets_for_type`, `active_datasets`.
 
+The registry also owns Supabase metadata registration. After `export_dataset` writes the dataset
+files, manifest, statistics, and cleaning report, it runs integrity verification and then upserts
+one metadata-only row into the Supabase `datasets` table. The uploaded payload contains the
+dataset name, version, relative storage path, primary format, row count, checksum, status, and
+creation timestamp. Dataset contents are never uploaded to Supabase; large files remain in storage
+and Supabase stores only the searchable operational metadata needed by the application.
+
 ## Validation
 
 `src/assessment_content_engine/validation.py` validates the record banks (not assembled puzzles).
@@ -127,11 +138,13 @@ return an `IntegrityReport` listing every failed file so all problems surface in
 artifacts are checked per dataset: the exported parquet/csv/json against the SHA-256 values in
 `manifest.json`, and `manifest.json`/`statistics.json`/`cleaning_report.md` against their
 committed `data/metadata/` copies. Raw datasets are external inputs and are not verified.
+Supabase registration occurs only after this post-export integrity verification succeeds.
 
 ## Puzzle Generation, Analysis, and Difficulty
 
 The pipeline runs `Datasets -> Registry -> Validation -> Integrity -> Generator -> Puzzle ->
-Analyzer -> Difficulty`:
+Analyzer -> Difficulty`, while dataset preparation runs `Clean -> Export -> Manifest ->
+Statistics -> Integrity -> Supabase metadata registration`:
 
 - `generators/` — pure puzzle builders and candidate loaders (`build_word_search`,
   `build_crossword`, `build_sudoku`). They contain only the generation algorithm.
@@ -141,6 +154,33 @@ Analyzer -> Difficulty`:
 - `generation.py` — the generator layer: `generate_word_search`, `generate_crossword`, and
   `generate_sudoku` orchestrate registry lookup, validation, integrity, building, analysis, and
   difficulty, returning a frozen result (puzzle + statistics + difficulty).
+
+## Puzzle Engine
+
+`src/assessment_content_engine/puzzle_engine.py` is the GUI-facing gameplay surface. The GUI calls
+plain functions such as `get_next_puzzle`, `mark_completed`, `has_seen`, and
+`get_player_statistics`; it never sees CSV, Parquet, manifests, Supabase, or storage paths. The
+engine selects eligible puzzles by game and difficulty, excludes puzzles already completed by the
+same user, and returns a typed `Puzzle` dataclass containing the puzzle id, game, difficulty, and
+domain puzzle object.
+
+Version 1 stores local completion history in `data/player_history.json`. Each entry records the
+user id, game, puzzle id, and completion timestamp. This is intentionally local-only; there is no
+cloud synchronization in the final backend phase.
+
+## Desktop GUI
+
+`src/assessment_content_engine/gui/` contains the desktop application. It provides a dark home
+dashboard, playable Sudoku, Word Search, and Crossword screens, timers, pause/restart controls,
+Sudoku validation, Crossword answer checking, completion results, a local player dashboard with
+completion timing, settings, and friendly error dialogs. The GUI communicates only with the Puzzle
+Engine; it does not read datasets, manifests, Supabase, or registry internals.
+
+Launch the app locally with:
+
+```bash
+uv run assessment-engine-gui
+```
 
 ## HTTP API
 

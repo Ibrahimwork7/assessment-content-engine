@@ -2,7 +2,9 @@
 
 import json
 from pathlib import Path
+from unittest.mock import MagicMock
 
+import pandas as pd
 import pytest
 
 from assessment_content_engine.core import StorageError
@@ -10,11 +12,14 @@ from assessment_content_engine.registry import (
     DECLARED_DATASETS,
     AssessmentType,
     DatasetDeclaration,
+    DatasetRegistrationMetadata,
     DatasetStatus,
     active_datasets,
+    build_dataset_registration_metadata,
     build_registry,
     datasets_for_type,
     get_dataset,
+    register_dataset,
 )
 
 VALID_SHA = "a" * 64
@@ -38,6 +43,33 @@ def write_manifest(metadata_dir: Path, name: str, version: str = "1.0.0") -> Non
     target = metadata_dir / name / "manifest.json"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(manifest), encoding="utf-8")
+
+
+def write_registration_artifacts(
+    metadata_dir: Path,
+    version_dir: Path,
+    name: str,
+    version: str = "1.0.0",
+) -> tuple[Path, Path]:
+    version_dir.mkdir(parents=True, exist_ok=True)
+    (version_dir / f"{name}.parquet").write_bytes(b"parquet")
+    manifest = {
+        "dataset_name": name,
+        "dataset_version": version,
+        "record_count": 7,
+        "download_date": "2026-07-08",
+        "files": {
+            f"{name}.csv": {"sha256": "a" * 64, "bytes": 100},
+            f"{name}.parquet": {"sha256": "b" * 64, "bytes": 80},
+        },
+    }
+    statistics = {"dataset_name": name, "record_count": 7, "statistics": {}}
+    metadata_dir.mkdir(parents=True, exist_ok=True)
+    manifest_path = metadata_dir / "manifest.json"
+    statistics_path = metadata_dir / "statistics.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    statistics_path.write_text(json.dumps(statistics), encoding="utf-8")
+    return manifest_path, statistics_path
 
 
 DECLS = (
@@ -108,3 +140,159 @@ def test_default_registry_matches_committed_manifests() -> None:
     for entry in registry:
         assert entry.record_count > 0
         assert entry.manifest_path.is_file()
+
+
+def test_build_dataset_registration_metadata_reads_manifest_and_statistics(
+    tmp_path: Path,
+) -> None:
+    manifest_path, statistics_path = write_registration_artifacts(
+        tmp_path / "metadata" / "sudoku",
+        tmp_path / "processed" / "sudoku" / "v1.0.0",
+        "sudoku",
+    )
+
+    metadata = build_dataset_registration_metadata(
+        manifest_path=manifest_path,
+        statistics_path=statistics_path,
+        version_dir=tmp_path / "processed" / "sudoku" / "v1.0.0",
+    )
+
+    assert metadata == DatasetRegistrationMetadata(
+        dataset_name="sudoku",
+        version="1.0.0",
+        storage_path="datasets/sudoku/v1.0.0/sudoku.parquet",
+        format="parquet",
+        row_count=7,
+        checksum="b" * 64,
+        status="active",
+        created_at="2026-07-08T00:00:00+00:00",
+    )
+
+
+def test_build_dataset_registration_metadata_rejects_statistics_mismatch(
+    tmp_path: Path,
+) -> None:
+    manifest_path, statistics_path = write_registration_artifacts(
+        tmp_path / "metadata" / "sudoku",
+        tmp_path / "processed" / "sudoku" / "v1.0.0",
+        "sudoku",
+    )
+    statistics_path.write_text(
+        json.dumps({"dataset_name": "sudoku", "record_count": 8, "statistics": {}}),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(StorageError):
+        build_dataset_registration_metadata(
+            manifest_path=manifest_path,
+            statistics_path=statistics_path,
+            version_dir=tmp_path / "processed" / "sudoku" / "v1.0.0",
+        )
+
+
+def test_register_dataset_upserts_expected_payload(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = MagicMock()
+    monkeypatch.setattr("assessment_content_engine.registry.get_supabase_client", lambda: client)
+    metadata = DatasetRegistrationMetadata(
+        dataset_name="sudoku",
+        version="1.0.0",
+        storage_path="datasets/sudoku/v1.0.0/sudoku.parquet",
+        format="parquet",
+        row_count=7,
+        checksum="b" * 64,
+        status="active",
+        created_at="2026-07-08T00:00:00+00:00",
+    )
+
+    result = register_dataset(metadata)
+
+    assert result is metadata
+    client.table.assert_called_once_with("datasets")
+    client.table.return_value.upsert.assert_called_once_with(
+        metadata.to_payload(),
+        on_conflict="dataset_name,version,format",
+    )
+    client.table.return_value.upsert.return_value.execute.assert_called_once_with()
+
+
+def test_register_dataset_duplicate_runs_are_idempotent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = MagicMock()
+    monkeypatch.setattr("assessment_content_engine.registry.get_supabase_client", lambda: client)
+    metadata = DatasetRegistrationMetadata(
+        dataset_name="word_search",
+        version="1.0.0",
+        storage_path="datasets/word_search/v1.0.0/word_search.parquet",
+        format="parquet",
+        row_count=3,
+        checksum="c" * 64,
+        status="active",
+        created_at="2026-07-08T00:00:00+00:00",
+    )
+
+    register_dataset(metadata)
+    register_dataset(metadata)
+
+    assert client.table.return_value.upsert.call_count == 2
+    assert client.table.return_value.upsert.call_args_list[0] == (
+        (metadata.to_payload(),),
+        {"on_conflict": "dataset_name,version,format"},
+    )
+    assert client.table.return_value.upsert.call_args_list[1] == (
+        (metadata.to_payload(),),
+        {"on_conflict": "dataset_name,version,format"},
+    )
+
+
+def test_export_dataset_triggers_registration_after_integrity(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import dataset_output
+
+    calls: list[dict[str, Path]] = []
+
+    def fake_register_dataset_artifacts(
+        *,
+        manifest_path: Path,
+        statistics_path: Path,
+        version_dir: Path,
+    ) -> None:
+        calls.append(
+            {
+                "manifest_path": manifest_path,
+                "statistics_path": statistics_path,
+                "version_dir": version_dir,
+            }
+        )
+
+    monkeypatch.setattr(dataset_output, "PROCESSED_DIR", tmp_path / "processed")
+    monkeypatch.setattr(dataset_output, "METADATA_DIR", tmp_path / "metadata")
+    monkeypatch.setattr(
+        dataset_output,
+        "register_dataset_artifacts",
+        fake_register_dataset_artifacts,
+    )
+
+    out_dir = dataset_output.export_dataset(
+        pd.DataFrame([{"puzzle": "1", "solution": "1", "clue_count": 1}]),
+        name="sudoku",
+        version="1.0.0",
+        manifest_fields={
+            "source_url": "https://example.com",
+            "download_date": "2026-07-08",
+            "license": "MIT",
+            "license_url": "https://example.com/license",
+        },
+        report_markdown="# Report\n",
+    )
+
+    assert out_dir == tmp_path / "processed" / "sudoku" / "v1.0.0"
+    assert calls == [
+        {
+            "manifest_path": tmp_path / "metadata" / "sudoku" / "manifest.json",
+            "statistics_path": tmp_path / "metadata" / "sudoku" / "statistics.json",
+            "version_dir": out_dir,
+        }
+    ]

@@ -2,17 +2,20 @@
 
 ## Current Task
 
-Phases 1-17 complete. Architecture review done; ready for Phase 18 (Supabase integration) planning.
+Phases 1-20 complete. Backend work is complete. Desktop GUI is implemented.
 
-## Architecture (Datasets -> Registry -> Validation -> Integrity -> Generator -> Puzzle -> Analyzer -> Difficulty -> FastAPI)
+## Architecture (Datasets -> Registry -> Validation -> Integrity -> Generator -> Puzzle -> Analyzer -> Difficulty -> Supabase -> FastAPI -> Puzzle Engine)
 
 - Generators (`generators/`) are pure: build a puzzle from candidates + load candidates. No registry/validation/integrity/difficulty inside.
 - Analyzers (`analyzers/`) compute a Stats dataclass and a `<type>_difficulty` from the finished puzzle. Difficulty is never taken from a dataset or a puzzle field.
 - Generator layer (`generation.py`) is the single orchestrator: registry -> validate -> integrity -> build -> analyze -> attach difficulty -> Result. The validate+integrity readiness check lives here only (no duplication).
+- Supabase metadata registration lives in the registry layer and is triggered by the dataset export path after post-export integrity verification succeeds. It uploads metadata only, never dataset contents.
 - API (`api/routes.py`) is a thin adapter over the registry, statistics files, and generator layer; it duplicates none of that logic.
+- Puzzle Engine (`puzzle_engine.py`) is the final GUI-facing backend surface: game/difficulty selection, local completion history, duplicate prevention, and player statistics.
+- Desktop GUI (`gui/`) consumes only the Puzzle Engine boundary and provides home, game, results, statistics, and settings screens.
 - Puzzles carry structure only; no puzzle type has a difficulty field.
 
-## Completed Tasks (Phases 10-17)
+## Completed Tasks (Phases 10-20)
 
 - Phase 10 — Word Search generator (generators/word_search.py): build_word_search places words across all 8 directions, overlap only on matching letters, retry on collision, random fill; WordSearchConfig.
 - Phase 11 — Word Search analysis (analyzers/word_search.py): WordSearchStats + analyze_word_search + word_search_difficulty.
@@ -23,6 +26,10 @@ Phases 1-17 complete. Architecture review done; ready for Phase 18 (Supabase int
 - Domain consistency fix: removed the difficulty field from SudokuPuzzle; relocated the Difficulty enum to domain/difficulty.py (shared by all analyzers).
 - Phase 16 — Generator layer (generation.py): generate_word_search/crossword/sudoku return frozen WordSearchResult/CrosswordResult/SudokuResult (puzzle + statistics + difficulty). Consolidated the triplicated readiness logic here; generators reduced to pure build+load.
 - Phase 17 — FastAPI puzzle API (api/routes.py): GET /health, GET /datasets, GET /datasets/{dataset}, GET /statistics/{dataset}, POST /generate/{word-search,crossword,sudoku}. Config validation via the generator config dataclasses (422 through the engine-error handler); unknown datasets 404.
+- Phase 18 — Supabase integration: centralized `ASSESSMENT_ENGINE_SUPABASE_URL` and `ASSESSMENT_ENGINE_SUPABASE_SERVICE_ROLE_KEY` settings, cached Supabase client factory, and src-layout package metadata for clean `uv run` imports.
+- Phase 19 — Dataset registry Supabase metadata registration: registry.py builds a typed metadata-only payload from manifest.json and statistics.json, upserts it into the Supabase `datasets` table idempotently, and scripts/dataset_output.py triggers registration after export and integrity verification.
+- Phase 20 — Puzzle Engine final backend phase: puzzle_engine.py exposes `get_next_puzzle`, `mark_completed`, `has_seen`, and `get_player_statistics`; stores local JSON completion history; filters by game/difficulty; prevents completed puzzles from being served again to the same user; and returns typed GUI-facing Puzzle objects.
+- Desktop GUI — gui/ adds a Tkinter dark desktop app with a home dashboard, Sudoku board validation, Word Search grid, Crossword board/clues with answer checking, timer controls, completion result screen, player statistics with completion timing, settings, friendly error dialogs, and a console entry point (`assessment-engine-gui`).
 
 ## Completed Tasks
 

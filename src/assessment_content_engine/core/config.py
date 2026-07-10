@@ -4,8 +4,8 @@ Settings are read from ``ASSESSMENT_ENGINE_*`` environment variables, with
 optional loading from a local ``.env`` file (see ``.env.example``). Values are
 validated at construction time; invalid configuration fails fast.
 
-This module must never hold secrets, API keys, or credentials. Supabase
-configuration is added in its own later task.
+This module centralizes all application configuration, including the
+optional Supabase metadata integration.
 """
 
 from __future__ import annotations
@@ -31,10 +31,21 @@ class Settings(BaseSettings):
         frozen=True,
     )
 
+    # ------------------------------------------------------------------
+    # Application
+    # ------------------------------------------------------------------
+
     environment: Environment = "development"
     log_level: LogLevel = "INFO"
     host: str = "127.0.0.1"
     port: int = Field(default=8000, ge=1, le=65535)
+
+    # ------------------------------------------------------------------
+    # Supabase (optional)
+    # ------------------------------------------------------------------
+
+    supabase_url: str | None = None
+    supabase_service_role_key: str | None = None
 
     @field_validator("environment", mode="before")
     @classmethod
