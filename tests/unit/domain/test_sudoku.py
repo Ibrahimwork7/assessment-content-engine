@@ -3,7 +3,7 @@
 import pytest
 
 from assessment_content_engine.core import DataValidationError
-from assessment_content_engine.domain import Difficulty, SudokuPuzzle
+from assessment_content_engine.domain import SudokuPuzzle
 
 # A row pattern that yields 81 filled cells (fully solved grid = 81 clues).
 _FULL_ROW = (1, 2, 3, 4, 5, 6, 7, 8, 9)
@@ -19,34 +19,33 @@ def blank_out(grid: tuple[tuple[int, ...], ...], count: int) -> tuple[tuple[int,
 
 
 def test_valid_puzzle_reports_clue_count() -> None:
-    puzzle = SudokuPuzzle(FULL_GRID, Difficulty.EASY)
+    puzzle = SudokuPuzzle(FULL_GRID)
     assert puzzle.clue_count == 81
-    assert puzzle.difficulty is Difficulty.EASY
 
 
 def test_puzzle_at_minimum_clues_is_allowed() -> None:
     grid = blank_out(FULL_GRID, 81 - 17)  # leave exactly 17 clues
-    assert SudokuPuzzle(grid, Difficulty.HARD).clue_count == 17
+    assert SudokuPuzzle(grid).clue_count == 17
 
 
 def test_too_few_clues_rejected() -> None:
     grid = blank_out(FULL_GRID, 81 - 16)  # only 16 clues
     with pytest.raises(DataValidationError):
-        SudokuPuzzle(grid, Difficulty.EXPERT)
+        SudokuPuzzle(grid)
 
 
 def test_wrong_row_count_rejected() -> None:
     with pytest.raises(DataValidationError):
-        SudokuPuzzle(FULL_GRID[:8], Difficulty.EASY)
+        SudokuPuzzle(FULL_GRID[:8])
 
 
 def test_wrong_column_count_rejected() -> None:
     bad = (FULL_GRID[0][:8],) + FULL_GRID[1:]
     with pytest.raises(DataValidationError):
-        SudokuPuzzle(bad, Difficulty.EASY)
+        SudokuPuzzle(bad)
 
 
 def test_out_of_range_cell_rejected() -> None:
     bad = ((10, 2, 3, 4, 5, 6, 7, 8, 9),) + FULL_GRID[1:]
     with pytest.raises(DataValidationError):
-        SudokuPuzzle(bad, Difficulty.EASY)
+        SudokuPuzzle(bad)

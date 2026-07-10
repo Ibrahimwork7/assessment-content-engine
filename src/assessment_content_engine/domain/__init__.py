@@ -10,6 +10,7 @@ from assessment_content_engine.domain.crossword import (
     CrosswordPuzzle,
     Direction,
 )
+from assessment_content_engine.domain.difficulty import Difficulty
 from assessment_content_engine.domain.metadata import (
     DatasetMetadata,
     DatasetVersion,
@@ -20,7 +21,7 @@ from assessment_content_engine.domain.metadata import (
     SourceInfo,
     ValidationSummary,
 )
-from assessment_content_engine.domain.sudoku import Difficulty, SudokuPuzzle
+from assessment_content_engine.domain.sudoku import SudokuPuzzle
 from assessment_content_engine.domain.word_search import WordPlacement, WordSearchPuzzle
 
 __all__ = [

@@ -1,9 +1,13 @@
-"""Sudoku domain model."""
+"""Sudoku domain model.
+
+A puzzle carries its grid only. Difficulty is computed by the Sudoku analyzer
+after generation and attached by the generator layer, never stored here — this
+keeps all three puzzle types consistent.
+"""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import StrEnum
 
 from assessment_content_engine.domain.checks import ensure
 
@@ -11,19 +15,11 @@ GRID_SIZE = 9
 MIN_CLUES = 17  # fewest givens a 9x9 puzzle can have and still be uniquely solvable
 
 
-class Difficulty(StrEnum):
-    EASY = "easy"
-    MEDIUM = "medium"
-    HARD = "hard"
-    EXPERT = "expert"
-
-
 @dataclass(frozen=True, slots=True)
 class SudokuPuzzle:
     """A 9x9 Sudoku puzzle. Cells hold 1-9, or 0 for a blank."""
 
     grid: tuple[tuple[int, ...], ...]
-    difficulty: Difficulty
 
     def __post_init__(self) -> None:
         ensure(len(self.grid) == GRID_SIZE, f"sudoku grid must have {GRID_SIZE} rows")
