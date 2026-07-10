@@ -1,0 +1,105 @@
+"""Tests for the Sudoku board component (validation logic and widget behavior)."""
+
+from __future__ import annotations
+
+from PySide6.QtWidgets import QApplication
+
+from assessment_content_engine.gui.components.sudoku_board import (
+    SudokuBoard,
+    find_conflicts,
+    is_complete_and_valid,
+)
+
+Grid = tuple[tuple[int, ...], ...]
+
+SOLVED = (
+    (5, 3, 4, 6, 7, 8, 9, 1, 2),
+    (6, 7, 2, 1, 9, 5, 3, 4, 8),
+    (1, 9, 8, 3, 4, 2, 5, 6, 7),
+    (8, 5, 9, 7, 6, 1, 4, 2, 3),
+    (4, 2, 6, 8, 5, 3, 7, 9, 1),
+    (7, 1, 3, 9, 2, 4, 8, 5, 6),
+    (9, 6, 1, 5, 3, 7, 2, 8, 4),
+    (2, 8, 7, 4, 1, 9, 6, 3, 5),
+    (3, 4, 5, 2, 8, 6, 1, 7, 9),
+)
+
+
+def _grid_with(cells: dict[tuple[int, int], int]) -> Grid:
+    rows = [[0] * 9 for _ in range(9)]
+    for (row, col), value in cells.items():
+        rows[row][col] = value
+    return tuple(tuple(row) for row in rows)
+
+
+# --- Pure validation logic (no Qt) ---
+
+
+def test_no_conflicts_in_empty_grid() -> None:
+    assert find_conflicts(_grid_with({})) == set()
+
+
+def test_row_conflict_detected() -> None:
+    conflicts = find_conflicts(_grid_with({(0, 0): 5, (0, 4): 5}))
+    assert conflicts == {(0, 0), (0, 4)}
+
+
+def test_column_conflict_detected() -> None:
+    conflicts = find_conflicts(_grid_with({(0, 0): 5, (6, 0): 5}))
+    assert conflicts == {(0, 0), (6, 0)}
+
+
+def test_box_conflict_detected() -> None:
+    conflicts = find_conflicts(_grid_with({(0, 0): 5, (1, 1): 5}))
+    assert conflicts == {(0, 0), (1, 1)}
+
+
+def test_solved_grid_has_no_conflicts_and_is_complete() -> None:
+    assert find_conflicts(SOLVED) == set()
+    assert is_complete_and_valid(SOLVED)
+
+
+def test_incomplete_grid_is_not_complete() -> None:
+    almost = _grid_with({(row, col): SOLVED[row][col] for row in range(9) for col in range(9)})
+    almost = tuple(
+        tuple(0 if (r, c) == (8, 8) else almost[r][c] for c in range(9)) for r in range(9)
+    )
+    assert not is_complete_and_valid(almost)
+
+
+# --- Widget behavior (needs QApplication) ---
+
+
+def test_board_loads_grid_and_reports_values(qapp: QApplication) -> None:
+    board = SudokuBoard()
+    board.load_grid(SOLVED)
+    assert len(board._cells) == 81
+    assert board.current_grid() == SOLVED
+
+
+def test_fixed_cells_are_read_only(qapp: QApplication) -> None:
+    board = SudokuBoard()
+    board.load_grid(_grid_with({(0, 0): 5}))
+    assert board._cells[(0, 0)].fixed  # given value -> fixed
+    assert not board._cells[(0, 1)].fixed  # blank -> editable
+
+
+def test_pause_disables_cells(qapp: QApplication) -> None:
+    board = SudokuBoard()
+    board.load_grid(SOLVED)
+    board.set_paused(True)
+    assert all(not cell.isEnabled() for cell in board._cells.values())
+    board.set_paused(False)
+    assert all(cell.isEnabled() for cell in board._cells.values())
+
+
+def test_completion_signal_emitted_when_solved(qapp: QApplication) -> None:
+    puzzle = tuple(
+        tuple(0 if (r, c) == (0, 0) else SOLVED[r][c] for c in range(9)) for r in range(9)
+    )
+    board = SudokuBoard()
+    board.load_grid(puzzle)
+    fired: list[bool] = []
+    board.completed.connect(lambda: fired.append(True))
+    board._cells[(0, 0)].set_value(5)  # the one correct missing value
+    assert fired == [True]

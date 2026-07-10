@@ -33,6 +33,14 @@ class GameTimer(QWidget):
         self._label.setText("00:00")
         self._timer.start()
 
+    def pause(self) -> None:
+        """Pause counting, preserving the elapsed time."""
+        self._timer.stop()
+
+    def resume(self) -> None:
+        """Resume counting from the preserved elapsed time."""
+        self._timer.start()
+
     def stop(self) -> None:
         """Stop counting."""
         self._timer.stop()

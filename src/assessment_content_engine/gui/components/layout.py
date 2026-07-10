@@ -31,6 +31,10 @@ class Header(QWidget):
         """Update the header title."""
         self._title.setText(title)
 
+    def set_subtitle(self, subtitle: str) -> None:
+        """Update the header supporting copy."""
+        self._subtitle.setText(subtitle)
+
 
 def configure_screen_layout(layout: QVBoxLayout) -> None:
     """Apply standard spacious margins and rhythm to a screen layout."""

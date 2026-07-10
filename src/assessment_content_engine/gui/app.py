@@ -12,6 +12,8 @@ from assessment_content_engine.gui.views.game_selection_view import GameSelectio
 from assessment_content_engine.gui.views.home_view import HomeView
 from assessment_content_engine.gui.views.puzzle_view import PuzzleView
 from assessment_content_engine.gui.views.result_view import ResultView
+from assessment_content_engine.gui.views.sudoku_view import SudokuView
+from assessment_content_engine.puzzle_engine import Game
 
 
 class MainWindow(QMainWindow):
@@ -57,6 +59,12 @@ class MainWindow(QMainWindow):
             on_back=self.show_difficulty,
             on_complete=self.show_result,
         )
+        self._sudoku = SudokuView(
+            self._state,
+            self._puzzle_service,
+            on_back=self.show_difficulty,
+            on_return_to_games=self.show_game_selection,
+        )
         self._result = ResultView(self._state, on_home=self.show_home)
 
         for view in (
@@ -64,6 +72,7 @@ class MainWindow(QMainWindow):
             self._game_selection,
             self._difficulty,
             self._puzzle,
+            self._sudoku,
             self._result,
         ):
             self._stack.addWidget(view)
@@ -88,8 +97,13 @@ class MainWindow(QMainWindow):
         self._navigate(self._difficulty)
 
     def show_puzzle(self) -> None:
-        self._puzzle.refresh()
-        self._navigate(self._puzzle)
+        # Sudoku has a dedicated playable screen; other games use the generic view.
+        if self._state.selected_game is Game.SUDOKU:
+            self._sudoku.refresh()
+            self._navigate(self._sudoku)
+        else:
+            self._puzzle.refresh()
+            self._navigate(self._puzzle)
 
     def show_result(self) -> None:
         self._result.refresh()
