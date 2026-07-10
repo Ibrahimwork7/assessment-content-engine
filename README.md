@@ -128,6 +128,35 @@ artifacts are checked per dataset: the exported parquet/csv/json against the SHA
 `manifest.json`, and `manifest.json`/`statistics.json`/`cleaning_report.md` against their
 committed `data/metadata/` copies. Raw datasets are external inputs and are not verified.
 
+## Puzzle Generation, Analysis, and Difficulty
+
+The pipeline runs `Datasets -> Registry -> Validation -> Integrity -> Generator -> Puzzle ->
+Analyzer -> Difficulty`:
+
+- `generators/` — pure puzzle builders and candidate loaders (`build_word_search`,
+  `build_crossword`, `build_sudoku`). They contain only the generation algorithm.
+- `analyzers/` — measure a finished puzzle into a stats dataclass and compute its difficulty
+  (`analyze_word_search` / `word_search_difficulty`, and the crossword and sudoku equivalents).
+  Difficulty is a property of the generated puzzle, never of a dataset.
+- `generation.py` — the generator layer: `generate_word_search`, `generate_crossword`, and
+  `generate_sudoku` orchestrate registry lookup, validation, integrity, building, analysis, and
+  difficulty, returning a frozen result (puzzle + statistics + difficulty).
+
+## HTTP API
+
+`api/` extends the FastAPI foundation with read-only metadata routes and generation routes,
+served via `uvicorn`:
+
+- `GET /health` — status, version, environment.
+- `GET /datasets`, `GET /datasets/{dataset}` — registry summaries.
+- `GET /statistics/{dataset}` — the dataset's committed `statistics.json`.
+- `POST /generate/word-search`, `/generate/crossword`, `/generate/sudoku` — accept configuration
+  (grid size / word count / clue count + seed) and return the generated puzzle, its analysis, and
+  its computed difficulty.
+
+The routes are thin adapters over the registry and generator layer; they reuse the existing
+validation, integrity, and generation logic rather than reimplementing it.
+
 ## Project Status
 
 See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the task roadmap, completed work, and recorded decisions.

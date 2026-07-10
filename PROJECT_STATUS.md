@@ -2,13 +2,27 @@
 
 ## Current Task
 
-Phases 10-17 in progress (puzzle generation -> analysis -> difficulty -> API), one commit per phase.
+Phases 1-17 complete. Architecture review done; ready for Phase 18 (Supabase integration) planning.
 
-## Completed Tasks (Phases 10+)
+## Architecture (Datasets -> Registry -> Validation -> Integrity -> Generator -> Puzzle -> Analyzer -> Difficulty -> FastAPI)
 
-- Phase 10 — Word Search generator: generators/word_search.py — WordSearchConfig (grid_size, word_count), build_word_search (pure placement across 8 directions, overlap only on matching letters, retry on collision, random fill) returning WordSearchPuzzle; generate_word_search reads via registry and verifies validation + integrity before loading candidates. Difficulty not assigned here.
-- Phase 11 — Word Search analysis: analyzers/word_search.py — WordSearchStats dataclass (grid size, word count, avg/longest/shortest length, overlap count/percentage, hidden-letter density, diagonal/backward words); analyze_word_search computes them; word_search_difficulty maps them to a Difficulty band. Difficulty from the puzzle, not the dataset.
-- Phase 12 — Crossword generator: generators/crossword.py — CrosswordConfig; build_crossword interlocks (answer, clue) candidates via intersection placement with bounded DFS backtracking (matching letters, end-capping, unique answers) returning CrosswordPuzzle; generate_crossword reads both crossword datasets, validates (tolerating crossword_clues' known duplicate-only rows) and verifies integrity, joins one clue per answer.
+- Generators (`generators/`) are pure: build a puzzle from candidates + load candidates. No registry/validation/integrity/difficulty inside.
+- Analyzers (`analyzers/`) compute a Stats dataclass and a `<type>_difficulty` from the finished puzzle. Difficulty is never taken from a dataset or a puzzle field.
+- Generator layer (`generation.py`) is the single orchestrator: registry -> validate -> integrity -> build -> analyze -> attach difficulty -> Result. The validate+integrity readiness check lives here only (no duplication).
+- API (`api/routes.py`) is a thin adapter over the registry, statistics files, and generator layer; it duplicates none of that logic.
+- Puzzles carry structure only; no puzzle type has a difficulty field.
+
+## Completed Tasks (Phases 10-17)
+
+- Phase 10 — Word Search generator (generators/word_search.py): build_word_search places words across all 8 directions, overlap only on matching letters, retry on collision, random fill; WordSearchConfig.
+- Phase 11 — Word Search analysis (analyzers/word_search.py): WordSearchStats + analyze_word_search + word_search_difficulty.
+- Phase 12 — Crossword generator (generators/crossword.py): build_crossword interlocks answers via intersection placement with bounded DFS backtracking; CrosswordConfig.
+- Phase 13 — Crossword analysis (analyzers/crossword.py): CrosswordStats (crossing %, avg answer/clue length, black-square %, fill density, longest/shortest answer, rare-word frequency, clue complexity, intersection score) + crossword_difficulty. (Corrected during review: was renamed/incomplete and lacked a difficulty function and tests.)
+- Phase 14 — Sudoku generator (generators/sudoku.py): build_sudoku selects a dataset puzzle matching a configurable clue count and verifies a unique solution (backtracking solver); SudokuConfig. (Corrected during review: the manual version was a string parser with no dataset/uniqueness handling.)
+- Phase 15 — Sudoku analysis (analyzers/sudoku.py): SudokuStats (clue count, blank cells, row/column/box balance, candidate density, branching factor, estimated solving complexity) + sudoku_difficulty. (Corrected during review: the manual version returned a dict and echoed the dataset difficulty.)
+- Domain consistency fix: removed the difficulty field from SudokuPuzzle; relocated the Difficulty enum to domain/difficulty.py (shared by all analyzers).
+- Phase 16 — Generator layer (generation.py): generate_word_search/crossword/sudoku return frozen WordSearchResult/CrosswordResult/SudokuResult (puzzle + statistics + difficulty). Consolidated the triplicated readiness logic here; generators reduced to pure build+load.
+- Phase 17 — FastAPI puzzle API (api/routes.py): GET /health, GET /datasets, GET /datasets/{dataset}, GET /statistics/{dataset}, POST /generate/{word-search,crossword,sudoku}. Config validation via the generator config dataclasses (422 through the engine-error handler); unknown datasets 404.
 
 ## Completed Tasks
 
@@ -82,7 +96,7 @@ Phases 10-17 in progress (puzzle generation -> analysis -> difficulty -> API), o
 
 ## Known Issues
 
-- A parallel session committed a difficulty-classification module (commit 37d2deb: src/assessment_content_engine/difficulty.py + tests/unit/test_difficulty.py) that classifies words Easy/Medium/Hard — contradicting the decision that difficulty belongs to generated puzzles, not datasets. Per owner request it is left untouched pending later review (refactor or remove). It fails the project's ruff/mypy gates, so both files are quarantined via extend-exclude/exclude in pyproject.toml. Do not build on it until reviewed.
+- OBSOLETE, AWAITING OWNER DECISION: the parallel-session difficulty-classification module (commit 37d2deb: src/assessment_content_engine/difficulty.py + tests/unit/test_difficulty.py) is now fully superseded by the analyzers' `<type>_difficulty` functions and contradicts the architecture (difficulty is never derived from word length or datasets). It is imported by no production code and stays quarantined from ruff/mypy via pyproject excludes. Recommended action: delete it (recoverable from commit 37d2deb). A delete during this review was blocked because the owner previously asked to leave it untouched — needs an explicit go-ahead to remove.
 - crossword_clues v1.0.0 contains 3 duplicate (answer, clue) pairs (DOWNFIELD, EASTERLY, SOUTHERLY) that differ only by part_of_speech, because the Phase 3 cleaning deduplicated on (answer, clue, part_of_speech) rather than (answer, clue). The validation framework correctly flags them. Fix requires a Phase 3 re-clean (tighten the dedup key and bump the dataset version); deferred.
 - The on-disk manifest.json (flat, written by scripts/dataset_output.py) does not match the shape of the domain Manifest/DatasetMetadata models (no created_at, no distinct source name). The registry reads the flat manifest directly and takes the source name from its declarative table. Reconciling the two manifest shapes is deferred.
 - The project is not yet pip-installable (src/ layout, no build backend). Tests resolve the package via `pythonpath = ["src"]`; the Uvicorn entry point must be run as `PYTHONPATH=src uv run python -m assessment_content_engine.main`. Making the package installable is a deferred packaging decision.
