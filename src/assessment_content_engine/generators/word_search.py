@@ -1,12 +1,9 @@
-"""Word Search generator.
+"""Word Search generation algorithm.
 
-Reads the prepared ``word_search`` dataset through the registry, verifies it
-(validation + integrity), filters and de-duplicates candidate words, places
-them in a grid across all eight directions (overlapping only where letters
-match, retrying on collisions), fills the remaining cells with random letters,
-and returns the existing ``WordSearchPuzzle`` domain object.
-
-Difficulty is not computed here.
+Pure puzzle-building and candidate-loading for word search. The dataset is read
+here (candidate words) but registry access, validation, and integrity checks are
+orchestrated by the generator layer (``generation``), which also attaches
+difficulty. Difficulty is not computed here.
 """
 
 from __future__ import annotations
@@ -15,14 +12,10 @@ import csv
 import random
 from dataclasses import dataclass
 
-from assessment_content_engine.core import DataValidationError, IntegrityError
 from assessment_content_engine.domain import WordPlacement, WordSearchPuzzle
 from assessment_content_engine.domain.checks import ensure
-from assessment_content_engine.integrity import verify_dataset
-from assessment_content_engine.registry import RegistryEntry, build_registry, get_dataset
-from assessment_content_engine.validation import validate_dataset
+from assessment_content_engine.registry import RegistryEntry
 
-DATASET_NAME = "word_search"
 MIN_WORD_LENGTH = 3
 ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 # All eight directions: horizontal, vertical, and both diagonals, forwards/back.
@@ -104,23 +97,3 @@ def build_word_search(
         tuple(cell if cell is not None else rng.choice(ALPHABET) for cell in row) for row in grid
     )
     return WordSearchPuzzle(filled, tuple(placements))
-
-
-def generate_word_search(
-    config: WordSearchConfig | None = None, *, seed: int = 0
-) -> WordSearchPuzzle:
-    """Generate a word search from the verified, registered word_search dataset."""
-    settings = config if config is not None else WordSearchConfig()
-    entry = get_dataset(build_registry(), DATASET_NAME)
-
-    summary = validate_dataset(entry)
-    if summary.invalid_records:
-        raise DataValidationError(
-            f"{DATASET_NAME} has {summary.invalid_records} invalid records; cannot generate"
-        )
-    report = verify_dataset(entry)
-    if not report.ok:
-        raise IntegrityError(f"{DATASET_NAME} failed integrity verification; cannot generate")
-
-    words = load_candidate_words(entry, settings.grid_size)
-    return build_word_search(words, settings, seed=seed)

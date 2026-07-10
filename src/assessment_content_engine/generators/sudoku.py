@@ -1,9 +1,10 @@
-"""Sudoku generator.
+"""Sudoku generation algorithm.
 
-Selects a playable puzzle from the prepared ``sudoku`` dataset (read through the
-registry and verified for validation + integrity), matching a configurable clue
-count, and confirms the puzzle has a unique solution before returning the
-existing ``SudokuPuzzle`` domain object. Difficulty is not assigned here.
+Pure puzzle-selection and candidate-loading for Sudoku. A playable dataset
+puzzle matching a configurable clue count is chosen and confirmed to have a
+unique solution before returning the existing ``SudokuPuzzle`` domain object.
+Registry access, validation, and integrity checks are orchestrated by the
+generator layer (``generation``); difficulty is not computed here.
 """
 
 from __future__ import annotations
@@ -12,15 +13,12 @@ import csv
 import random
 from dataclasses import dataclass
 
-from assessment_content_engine.core import DataValidationError, IntegrityError
+from assessment_content_engine.core import DataValidationError
 from assessment_content_engine.domain import SudokuPuzzle
 from assessment_content_engine.domain.checks import ensure
 from assessment_content_engine.domain.sudoku import GRID_SIZE, MIN_CLUES
-from assessment_content_engine.integrity import verify_dataset
-from assessment_content_engine.registry import RegistryEntry, build_registry, get_dataset
-from assessment_content_engine.validation import validate_dataset
+from assessment_content_engine.registry import RegistryEntry
 
-DATASET_NAME = "sudoku"
 CELLS = GRID_SIZE * GRID_SIZE
 
 
@@ -105,24 +103,3 @@ def build_sudoku(puzzles: list[str], config: SudokuConfig, *, seed: int = 0) -> 
         if has_unique_solution(grid):
             return SudokuPuzzle(grid)
     raise DataValidationError("no candidate sudoku puzzle had a unique solution")
-
-
-def generate_sudoku(config: SudokuConfig | None = None, *, seed: int = 0) -> SudokuPuzzle:
-    """Generate a Sudoku from the verified, registered sudoku dataset."""
-    settings = config if config is not None else SudokuConfig()
-    entry = get_dataset(build_registry(), DATASET_NAME)
-
-    summary = validate_dataset(entry)
-    if summary.invalid_records:
-        raise DataValidationError(
-            f"{DATASET_NAME} has {summary.invalid_records} invalid records; cannot generate"
-        )
-    if not verify_dataset(entry).ok:
-        raise IntegrityError(f"{DATASET_NAME} failed integrity verification; cannot generate")
-
-    puzzles = load_sudoku_candidates(entry, settings.clue_count, settings.pool_size)
-    if not puzzles:
-        raise DataValidationError(
-            f"no {DATASET_NAME} puzzles with {settings.clue_count} clues were found"
-        )
-    return build_sudoku(puzzles, settings, seed=seed)

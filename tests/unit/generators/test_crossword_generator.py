@@ -8,7 +8,6 @@ from assessment_content_engine.generators.crossword import (
     CrosswordConfig,
     _can_place,
     build_crossword,
-    generate_crossword,
 )
 
 # Interlocking answers that share letters, each with a clue.
@@ -66,14 +65,3 @@ def test_generation_is_deterministic_for_a_seed() -> None:
     first = build_crossword(CANDIDATES, config, seed=3)
     second = build_crossword(CANDIDATES, config, seed=3)
     assert first.clues == second.clues
-
-
-def test_generate_from_real_datasets() -> None:
-    from assessment_content_engine.registry import build_registry, get_dataset
-
-    answers = get_dataset(build_registry(), "crossword_answers")
-    if not (answers.version_dir / "crossword_answers.csv").is_file():
-        pytest.skip("processed crossword exports not present")
-    puzzle = generate_crossword(CrosswordConfig(grid_size=13, word_count=8), seed=1)
-    assert isinstance(puzzle, CrosswordPuzzle)
-    assert len(puzzle.clues) >= 2

@@ -8,7 +8,6 @@ from assessment_content_engine.generators.sudoku import (
     SudokuConfig,
     build_sudoku,
     count_solutions,
-    generate_sudoku,
     has_unique_solution,
 )
 
@@ -72,15 +71,3 @@ def test_build_is_deterministic_for_a_seed() -> None:
     first = build_sudoku([PUZZLE], SudokuConfig(clue_count=30), seed=5)
     second = build_sudoku([PUZZLE], SudokuConfig(clue_count=30), seed=5)
     assert first.grid == second.grid
-
-
-def test_generate_from_real_dataset() -> None:
-    from assessment_content_engine.registry import build_registry, get_dataset
-
-    entry = get_dataset(build_registry(), "sudoku")
-    if not (entry.version_dir / "sudoku.csv").is_file():
-        pytest.skip("processed sudoku export not present")
-    puzzle = generate_sudoku(SudokuConfig(clue_count=30), seed=1)
-    assert isinstance(puzzle, SudokuPuzzle)
-    assert puzzle.clue_count == 30
-    assert has_unique_solution(puzzle.grid)

@@ -8,7 +8,6 @@ from assessment_content_engine.generators.word_search import (
     DIRECTIONS,
     WordSearchConfig,
     build_word_search,
-    generate_word_search,
 )
 
 WORDS = ["CAT", "DOG", "BIRD", "FISH", "SNAKE", "TIGER", "LION", "BEAR", "WOLF", "MOUSE"]
@@ -75,15 +74,3 @@ def test_only_matching_letters_may_overlap() -> None:
     # which guarantees every overlap shared identical letters.
     puzzle = build_word_search(WORDS, WordSearchConfig(grid_size=6, word_count=10), seed=5)
     assert isinstance(puzzle, WordSearchPuzzle)
-
-
-def test_generate_from_real_dataset() -> None:
-    from assessment_content_engine.registry import build_registry, get_dataset
-
-    entry = get_dataset(build_registry(), "word_search")
-    if not (entry.version_dir / "word_search.csv").is_file():
-        pytest.skip("processed word_search export not present")
-    puzzle = generate_word_search(WordSearchConfig(grid_size=15, word_count=12), seed=1)
-    assert isinstance(puzzle, WordSearchPuzzle)
-    assert len(puzzle.grid) == 15
-    assert len(puzzle.words) >= 1

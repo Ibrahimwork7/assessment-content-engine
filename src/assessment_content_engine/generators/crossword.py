@@ -1,11 +1,12 @@
-"""Crossword generator.
+"""Crossword generation algorithm.
 
-Reads the ``crossword_answers`` and ``crossword_clues`` datasets through the
-registry, verifies them, joins a clue to each answer, and interlocks answers on
-a grid: the first answer is placed across the centre, each subsequent answer is
-placed so it crosses an existing letter, and the search backtracks when a branch
-cannot be extended. Intersecting letters always match and answers never repeat.
-Returns the existing ``CrosswordPuzzle`` domain object.
+Pure puzzle-building and candidate-loading for crosswords. Answers are
+interlocked on a grid: the first answer is placed across the centre, each
+subsequent answer is placed so it crosses an existing letter, and the search
+backtracks when a branch cannot be extended. Intersecting letters always match
+and answers never repeat. Registry access, validation, and integrity checks are
+orchestrated by the generator layer (``generation``); difficulty is not computed
+here. Returns the existing ``CrosswordPuzzle`` domain object.
 """
 
 from __future__ import annotations
@@ -14,15 +15,10 @@ import csv
 import random
 from dataclasses import dataclass
 
-from assessment_content_engine.core import DataValidationError, IntegrityError
 from assessment_content_engine.domain import CrosswordClue, CrosswordPuzzle, Direction
 from assessment_content_engine.domain.checks import ensure
-from assessment_content_engine.integrity import verify_dataset
-from assessment_content_engine.registry import RegistryEntry, build_registry, get_dataset
-from assessment_content_engine.validation import validate_dataset
+from assessment_content_engine.registry import RegistryEntry
 
-ANSWERS_DATASET = "crossword_answers"
-CLUES_DATASET = "crossword_clues"
 MIN_ANSWER_LENGTH = 3
 
 # A placed answer: its text, clue, start cell, and direction.
@@ -195,31 +191,3 @@ def load_crossword_candidates(
                 seen.add(answer)
                 candidates.append((answer, clue_of[answer]))
     return candidates
-
-
-def _ensure_ready(entry: RegistryEntry, *, tolerate_duplicates: bool = False) -> None:
-    summary = validate_dataset(entry)
-    if summary.invalid_records:
-        duplicates_only = tolerate_duplicates and all("duplicate" in m for m in summary.errors)
-        if not duplicates_only:
-            raise DataValidationError(
-                f"{entry.name} has {summary.invalid_records} invalid records; cannot generate"
-            )
-    if not verify_dataset(entry).ok:
-        raise IntegrityError(f"{entry.name} failed integrity verification; cannot generate")
-
-
-def generate_crossword(config: CrosswordConfig | None = None, *, seed: int = 0) -> CrosswordPuzzle:
-    """Generate a crossword from the verified crossword answer and clue datasets."""
-    settings = config if config is not None else CrosswordConfig()
-    registry = build_registry()
-    answers_entry = get_dataset(registry, ANSWERS_DATASET)
-    clues_entry = get_dataset(registry, CLUES_DATASET)
-
-    _ensure_ready(answers_entry)
-    # crossword_clues has a few known duplicate (answer, clue) rows; generation
-    # keeps one clue per answer, so duplicate-only failures are harmless here.
-    _ensure_ready(clues_entry, tolerate_duplicates=True)
-
-    candidates = load_crossword_candidates(answers_entry, clues_entry, settings.grid_size)
-    return build_crossword(candidates, settings, seed=seed)
