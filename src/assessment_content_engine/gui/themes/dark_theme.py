@@ -237,5 +237,29 @@ def apply_dark_theme(application: QApplication) -> None:
             background: #bbf7d0;
             color: #052e16;
         }}
+        QWidget#WordSearchGrid {{
+            background: {PALETTE.border};
+            border: 3px solid {PALETTE.border};
+            border-radius: 14px;
+        }}
+        QLabel#WordSearchCell {{
+            background: #f8fbff;
+            color: #07111f;
+            font-size: 16px;
+            font-weight: 800;
+            border-radius: 4px;
+        }}
+        QLabel#WordSearchCell[selected="true"] {{
+            background: #bcd4ff;
+            color: #06111f;
+        }}
+        QLabel#WordSearchCell[found="true"] {{
+            background: #bbf7d0;
+            color: #052e16;
+        }}
+        QLabel#WordSearchCell[invalid="true"] {{
+            background: #fecdd3;
+            color: #7f1d1d;
+        }}
         """
     )

@@ -13,6 +13,7 @@ from assessment_content_engine.gui.views.home_view import HomeView
 from assessment_content_engine.gui.views.puzzle_view import PuzzleView
 from assessment_content_engine.gui.views.result_view import ResultView
 from assessment_content_engine.gui.views.sudoku_view import SudokuView
+from assessment_content_engine.gui.views.word_search_view import WordSearchView
 from assessment_content_engine.puzzle_engine import Game
 
 
@@ -65,6 +66,12 @@ class MainWindow(QMainWindow):
             on_back=self.show_difficulty,
             on_return_to_games=self.show_game_selection,
         )
+        self._word_search = WordSearchView(
+            self._state,
+            self._puzzle_service,
+            on_back=self.show_difficulty,
+            on_complete=self.show_result,
+        )
         self._result = ResultView(self._state, on_home=self.show_home)
 
         for view in (
@@ -73,6 +80,7 @@ class MainWindow(QMainWindow):
             self._difficulty,
             self._puzzle,
             self._sudoku,
+            self._word_search,
             self._result,
         ):
             self._stack.addWidget(view)
@@ -97,10 +105,13 @@ class MainWindow(QMainWindow):
         self._navigate(self._difficulty)
 
     def show_puzzle(self) -> None:
-        # Sudoku has a dedicated playable screen; other games use the generic view.
+        # Each implemented game has a dedicated screen; others use the generic view.
         if self._state.selected_game is Game.SUDOKU:
             self._sudoku.refresh()
             self._navigate(self._sudoku)
+        elif self._state.selected_game is Game.WORD_SEARCH:
+            self._word_search.refresh()
+            self._navigate(self._word_search)
         else:
             self._puzzle.refresh()
             self._navigate(self._puzzle)
