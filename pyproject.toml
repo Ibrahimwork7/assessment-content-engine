@@ -37,13 +37,6 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-# Quarantined pending review (commit 37d2deb): a parallel-session difficulty
-# classification module left untouched by owner request. Excluded from gates so
-# it neither blocks CI nor is modified; to be reviewed/refactored or removed later.
-extend-exclude = [
-  "src/assessment_content_engine/difficulty.py",
-  "tests/unit/test_difficulty.py",
-]
 
 [tool.ruff.lint]
 select = [
@@ -68,8 +61,3 @@ explicit_package_bases = true
 pretty = true
 show_error_codes = true
 warn_unused_configs = true
-# Quarantined pending review (commit 37d2deb); see the note in [tool.ruff].
-exclude = [
-  "src/assessment_content_engine/difficulty\\.py",
-  "tests/unit/test_difficulty\\.py",
-]
