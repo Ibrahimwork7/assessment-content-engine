@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QMainWindow, QStackedWidget, QWidget
 
 from assessment_content_engine.gui.services.puzzle_service import PuzzleService
 from assessment_content_engine.gui.state.session_state import SessionState
+from assessment_content_engine.gui.views.crossword_view import CrosswordView
 from assessment_content_engine.gui.views.difficulty_view import DifficultyView
 from assessment_content_engine.gui.views.game_selection_view import GameSelectionView
 from assessment_content_engine.gui.views.home_view import HomeView
@@ -72,6 +73,12 @@ class MainWindow(QMainWindow):
             on_back=self.show_difficulty,
             on_complete=self.show_result,
         )
+        self._crossword = CrosswordView(
+            self._state,
+            self._puzzle_service,
+            on_back=self.show_difficulty,
+            on_complete=self.show_result,
+        )
         self._result = ResultView(self._state, on_home=self.show_home)
 
         for view in (
@@ -81,6 +88,7 @@ class MainWindow(QMainWindow):
             self._puzzle,
             self._sudoku,
             self._word_search,
+            self._crossword,
             self._result,
         ):
             self._stack.addWidget(view)
@@ -112,6 +120,9 @@ class MainWindow(QMainWindow):
         elif self._state.selected_game is Game.WORD_SEARCH:
             self._word_search.refresh()
             self._navigate(self._word_search)
+        elif self._state.selected_game is Game.CROSSWORD:
+            self._crossword.refresh()
+            self._navigate(self._crossword)
         else:
             self._puzzle.refresh()
             self._navigate(self._puzzle)

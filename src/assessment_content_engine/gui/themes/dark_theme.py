@@ -261,5 +261,51 @@ def apply_dark_theme(application: QApplication) -> None:
             background: #fecdd3;
             color: #7f1d1d;
         }}
+        QWidget#CrosswordBoard {{
+            background: {PALETTE.border_soft};
+            border: 3px solid {PALETTE.border_soft};
+            border-radius: 14px;
+        }}
+        QLineEdit#CrosswordCell {{
+            min-width: 38px;
+            max-width: 38px;
+            min-height: 38px;
+            max-height: 38px;
+            border-radius: 2px;
+            border: 1px solid {PALETTE.border_soft};
+            font-size: 18px;
+            font-weight: 900;
+        }}
+        QLineEdit#CrosswordCell[black="true"] {{
+            background: #050816;
+            border-color: #050816;
+            color: #050816;
+        }}
+        QLineEdit#CrosswordCell[black="false"] {{
+            background: #f8fbff;
+            color: #07111f;
+        }}
+        QLineEdit#CrosswordCell[highlighted="true"] {{
+            background: #fef3c7;
+        }}
+        QLineEdit#CrosswordCell[selected="true"] {{
+            background: #fde68a;
+            border: 3px solid {PALETTE.crossword};
+        }}
+        QLineEdit#CrosswordCell[conflict="true"] {{
+            background: #fecdd3;
+            color: #7f1d1d;
+        }}
+        QLineEdit#CrosswordCell[completed="true"] {{
+            background: #bbf7d0;
+            color: #052e16;
+        }}
+        QLabel[activeClue="true"] {{
+            color: {PALETTE.crossword};
+            font-weight: 900;
+        }}
+        QLabel[completedClue="true"] {{
+            color: {PALETTE.success};
+        }}
         """
     )
