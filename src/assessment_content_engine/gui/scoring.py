@@ -38,20 +38,24 @@ class AssessmentResult:
 
 def calculate_score(metrics: ScoreMetrics) -> int:
     """Return a normalized score from 0 through 10."""
+    has_correct_answer = metrics.correct_items > 0 or (
+        metrics.game is Game.CROSSWORD and metrics.secondary_correct_items > 0
+    )
+    if not has_correct_answer:
+        return 0
+
     primary_ratio = _ratio(metrics.correct_items, metrics.total_items)
     completion_ratio = max(0.0, min(metrics.completion_percent / 100.0, 1.0))
-    speed_ratio = _speed_ratio(metrics.game, metrics.elapsed_seconds)
 
     if metrics.game is Game.SUDOKU:
         raw = (
-            primary_ratio * 5.0
+            primary_ratio * 6.0
             + completion_ratio * 2.0
             + (2.0 if metrics.completed else 0.0)
-            + speed_ratio
             - metrics.mistakes * 0.75
         )
     elif metrics.game is Game.WORD_SEARCH:
-        raw = primary_ratio * 7.0 + completion_ratio * 2.0 + speed_ratio
+        raw = primary_ratio * 8.0 + completion_ratio * 2.0
     else:
         secondary_ratio = _ratio(
             metrics.secondary_correct_items,
@@ -59,9 +63,8 @@ def calculate_score(metrics: ScoreMetrics) -> int:
         )
         raw = (
             primary_ratio * 4.0
-            + secondary_ratio * 4.0
+            + secondary_ratio * 5.0
             + completion_ratio
-            + speed_ratio
         )
     return max(0, min(10, round(raw)))
 
@@ -88,12 +91,3 @@ def _ratio(correct: int, total: int) -> float:
     if total <= 0:
         return 0.0
     return max(0.0, min(correct / total, 1.0))
-
-
-def _speed_ratio(game: Game, elapsed_seconds: int) -> float:
-    target_seconds = {
-        Game.SUDOKU: 900,
-        Game.WORD_SEARCH: 600,
-        Game.CROSSWORD: 1200,
-    }[game]
-    return max(0.0, 1.0 - max(elapsed_seconds, 0) / target_seconds)
