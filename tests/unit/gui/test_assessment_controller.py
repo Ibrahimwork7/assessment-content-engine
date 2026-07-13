@@ -5,8 +5,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from PySide6.QtCore import QEvent
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
 
 from assessment_content_engine.domain import Difficulty, SudokuPuzzle
 from assessment_content_engine.gui.assessment import (
@@ -17,6 +18,7 @@ from assessment_content_engine.gui.assessment import (
     policy_for_mode,
 )
 from assessment_content_engine.gui.assessment.storage import LocalAssessmentStore
+from assessment_content_engine.gui.components.dialogs import confirm_finish
 from assessment_content_engine.gui.services.puzzle_service import PuzzleService
 from assessment_content_engine.gui.state.session_state import SessionState
 from assessment_content_engine.puzzle_engine import Game, PlayerHistoryEntry, Puzzle
@@ -125,4 +127,39 @@ def test_practice_mode_allows_focus_loss(tmp_path: Path, qapp: QApplication) -> 
     controller.start_session(lambda: _snapshot(state, puzzle), lambda *_args: None)
 
     assert not controller.terminate(TerminationReason.FOCUS_LOST)
+    controller.end_session()
+
+
+def test_finish_confirmation_does_not_trigger_focus_loss(
+    tmp_path: Path,
+    qapp: QApplication,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    state, puzzle = _session()
+    service = _StubService()
+    controller = AssessmentController(
+        state,
+        service,
+        store=LocalAssessmentStore(tmp_path / "sessions.json"),
+        show_dialogs=False,
+        autosave_interval_ms=60_000,
+    )
+    terminated: list[TerminationReason] = []
+    controller.start_session(
+        lambda: _snapshot(state, puzzle),
+        lambda reason, _snapshot: terminated.append(reason),
+    )
+    window = QWidget()
+    controller.install(window)
+
+    def question(*_args: object, **_kwargs: object) -> QMessageBox.StandardButton:
+        handled = controller.eventFilter(window, QEvent(QEvent.Type.WindowDeactivate))
+        assert not handled
+        return QMessageBox.StandardButton.No
+
+    monkeypatch.setattr(QMessageBox, "question", question)
+
+    assert not confirm_finish(window)
+    assert terminated == []
+    assert service.completed == []
     controller.end_session()

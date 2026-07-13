@@ -18,6 +18,7 @@ from assessment_content_engine.gui.assessment.models import (
 )
 from assessment_content_engine.gui.assessment.policy import AssessmentPolicy, policy_for_mode
 from assessment_content_engine.gui.assessment.storage import LocalAssessmentStore
+from assessment_content_engine.gui.components.dialogs import INTERNAL_DIALOG_PROPERTY
 from assessment_content_engine.gui.services.puzzle_service import PuzzleService
 from assessment_content_engine.gui.state.session_state import SessionState
 
@@ -188,6 +189,12 @@ class AssessmentController(QObject):
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         """Translate top-level application events into policy violations."""
         if not self._active or not self.is_secure_mode():
+            return super().eventFilter(watched, event)
+
+        application = QApplication.instance()
+        if isinstance(application, QApplication) and application.property(
+            INTERNAL_DIALOG_PROPERTY
+        ):
             return super().eventFilter(watched, event)
 
         event_type = event.type()
