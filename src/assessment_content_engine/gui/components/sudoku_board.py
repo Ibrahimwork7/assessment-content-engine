@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QGridLayout, QWidget
 
 from assessment_content_engine.gui.components.sudoku_cell import SudokuCell
@@ -42,6 +42,50 @@ def is_complete_and_valid(grid: Grid) -> bool:
     return all(value != 0 for row in grid for value in row) and not find_conflicts(grid)
 
 
+def solve_grid(grid: Grid) -> Grid | None:
+    """Return one valid solution for a loaded Sudoku grid."""
+    board = [list(row) for row in grid]
+
+    def candidates(row: int, col: int) -> list[int]:
+        used = set(board[row])
+        used.update(board[index][col] for index in range(9))
+        row_start = _box_start(row)
+        col_start = _box_start(col)
+        used.update(
+            board[r][c]
+            for r in range(row_start, row_start + 3)
+            for c in range(col_start, col_start + 3)
+        )
+        return [value for value in range(1, 10) if value not in used]
+
+    def solve() -> bool:
+        target: Cell | None = None
+        target_values: list[int] = []
+        for row in range(9):
+            for col in range(9):
+                if board[row][col] != 0:
+                    continue
+                values = candidates(row, col)
+                if not values:
+                    return False
+                if target is None or len(values) < len(target_values):
+                    target = (row, col)
+                    target_values = values
+        if target is None:
+            return True
+        row, col = target
+        for value in target_values:
+            board[row][col] = value
+            if solve():
+                return True
+        board[row][col] = 0
+        return False
+
+    if not solve():
+        return None
+    return tuple(tuple(row) for row in board)
+
+
 def _duplicate_cells(cells: list[tuple[int, int, int]]) -> set[Cell]:
     positions_by_value: dict[int, list[Cell]] = {}
     for row, col, value in cells:
@@ -73,6 +117,7 @@ class SudokuBoard(QWidget):
         self._history: list[tuple[Cell, int, int]] = []
         self._last_grid: Grid | None = None
         self._record_history = True
+        self._solution: Grid | None = None
 
         layout = QGridLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
@@ -82,6 +127,7 @@ class SudokuBoard(QWidget):
     def load_grid(self, grid: Grid) -> None:
         """Render a new Sudoku puzzle grid."""
         self._clear()
+        self._solution = solve_grid(grid)
         for row in range(9):
             for col in range(9):
                 cell = SudokuCell(row, col, grid[row][col])
@@ -89,13 +135,19 @@ class SudokuBoard(QWidget):
                 cell.value_changed.connect(
                     lambda row=row, col=col: self._handle_value_changed(row, col)
                 )
+                cell.navigation_requested.connect(self._handle_navigation)
                 self._cells[(row, col)] = cell
                 self._layout.addWidget(cell, row, col)
-        self._selected = None
+        self._selected = next(
+            (cell for cell, widget in self._cells.items() if not widget.fixed),
+            None,
+        )
         self._paused = False
         self._history = []
         self._last_grid = self.current_grid()
         self._update_visuals()
+        if self._selected is not None:
+            self._cells[self._selected].setFocus()
 
     def current_grid(self) -> Grid:
         """Return the current 9x9 grid."""
@@ -197,6 +249,12 @@ class SudokuBoard(QWidget):
             if previous != current:
                 self._history.append(((row, col), previous, current))
         self._last_grid = current_grid
+        if (
+            current != 0
+            and self._solution is not None
+            and current == self._solution[row][col]
+        ):
+            self._remove_peer_notes(row, col, current)
         conflicts = find_conflicts(self.current_grid())
         self.changed.emit(len(conflicts))
         if (
@@ -211,6 +269,38 @@ class SudokuBoard(QWidget):
             for cell in self._cells.values():
                 cell.set_visual_state(completed=True)
             self.completed.emit()
+
+    def _handle_navigation(self, row: int, col: int, key: int) -> None:
+        if self._paused:
+            return
+        d_row, d_col = {
+            int(Qt.Key.Key_Left): (0, -1),
+            int(Qt.Key.Key_Right): (0, 1),
+            int(Qt.Key.Key_Up): (-1, 0),
+            int(Qt.Key.Key_Down): (1, 0),
+        }.get(key, (0, 0))
+        target = (row + d_row, col + d_col)
+        if target not in self._cells:
+            return
+        self._selected = target
+        self._cells[target].setFocus()
+        self._update_visuals()
+
+    def _remove_peer_notes(self, row: int, col: int, value: int) -> None:
+        peers = {(row, index) for index in range(9)}
+        peers.update((index, col) for index in range(9))
+        row_start = _box_start(row)
+        col_start = _box_start(col)
+        peers.update(
+            (r, c)
+            for r in range(row_start, row_start + 3)
+            for c in range(col_start, col_start + 3)
+        )
+        peers.discard((row, col))
+        for peer in peers:
+            cell = self._cells[peer]
+            if cell.value == 0:
+                cell.remove_note(value)
 
     def _update_visuals(self) -> None:
         grid = self.current_grid()

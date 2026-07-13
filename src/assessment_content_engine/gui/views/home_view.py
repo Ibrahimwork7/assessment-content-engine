@@ -37,6 +37,7 @@ class HomeView(GradientBackground):
         kicker.setObjectName("HeroKicker")
         title = QLabel("Assessment Content Engine")
         title.setObjectName("HeroTitle")
+        title.setWordWrap(True)
         subtitle = QLabel("A polished desktop home for puzzle assessment and play.")
         subtitle.setObjectName("Muted")
         subtitle.setWordWrap(True)

@@ -40,7 +40,7 @@ class CrosswordCell(QLineEdit):
         self.setFont(answer_font)
         self.setMaxLength(1)
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.setTextMargins(0, 6, 0, 0)
+        self.setTextMargins(0, 10, 0, 0)
         self.setReadOnly(black)
         self.setEnabled(not black)
         self.setProperty("black", black)
@@ -50,13 +50,13 @@ class CrosswordCell(QLineEdit):
         self._number_label.setObjectName("CrosswordNumber")
         self._number_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         number_font = QFont("Segoe UI")
-        number_font.setPixelSize(9)
+        number_font.setPixelSize(11)
         number_font.setWeight(QFont.Weight.DemiBold)
         self._number_label.setFont(number_font)
         self._number_label.setAlignment(
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
         )
-        self._number_label.setGeometry(4, 2, 22, 15)
+        self._number_label.setGeometry(4, 2, 28, 18)
         self._number_label.hide()
 
         self._refresh_properties()

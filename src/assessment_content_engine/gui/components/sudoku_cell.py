@@ -18,6 +18,7 @@ class SudokuCell(QLineEdit):
 
     selected = Signal(int, int)
     value_changed = Signal()
+    navigation_requested = Signal(int, int, int)
 
     def __init__(self, row: int, col: int, value: int) -> None:
         super().__init__(str(value) if value else "")
@@ -86,6 +87,12 @@ class SudokuCell(QLineEdit):
             self._notes.clear()
             self._update_notes_display()
 
+    def remove_note(self, value: int) -> None:
+        """Remove one pencil mark without changing the confirmed value."""
+        if value in self._notes:
+            self._notes.discard(value)
+            self._update_notes_display()
+
     def _build_notes_overlay(self) -> QWidget:
         overlay = QWidget(self)
         overlay.setObjectName("SudokuNotesOverlay")
@@ -141,12 +148,20 @@ class SudokuCell(QLineEdit):
         self.selected.emit(self.row, self.col)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
+        text = event.text()
+        key = event.key()
+        if key in (
+            Qt.Key.Key_Left,
+            Qt.Key.Key_Right,
+            Qt.Key.Key_Up,
+            Qt.Key.Key_Down,
+        ):
+            self.navigation_requested.emit(self.row, self.col, int(key))
+            event.accept()
+            return
         if self.fixed:
             event.ignore()
             return
-
-        text = event.text()
-        key = event.key()
         if text in {"1", "2", "3", "4", "5", "6", "7", "8", "9"}:
             if self.notes_mode and self.value == 0:
                 self.toggle_note(int(text))

@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from assessment_content_engine.gui.components.sudoku_board import (
     SudokuBoard,
     find_conflicts,
     is_complete_and_valid,
+    solve_grid,
 )
 
 Grid = tuple[tuple[int, ...], ...]
@@ -22,6 +25,18 @@ SOLVED = (
     (9, 6, 1, 5, 3, 7, 2, 8, 4),
     (2, 8, 7, 4, 1, 9, 6, 3, 5),
     (3, 4, 5, 2, 8, 6, 1, 7, 9),
+)
+
+PUZZLE = (
+    (5, 3, 0, 0, 7, 0, 0, 0, 0),
+    (6, 0, 0, 1, 9, 5, 0, 0, 0),
+    (0, 9, 8, 0, 0, 0, 0, 6, 0),
+    (8, 0, 0, 0, 6, 0, 0, 0, 3),
+    (4, 0, 0, 8, 0, 3, 0, 0, 1),
+    (7, 0, 0, 0, 2, 0, 0, 0, 6),
+    (0, 6, 0, 0, 0, 0, 2, 8, 0),
+    (0, 0, 0, 4, 1, 9, 0, 0, 5),
+    (0, 0, 0, 0, 8, 0, 0, 7, 9),
 )
 
 
@@ -65,6 +80,10 @@ def test_incomplete_grid_is_not_complete() -> None:
         tuple(0 if (r, c) == (8, 8) else almost[r][c] for c in range(9)) for r in range(9)
     )
     assert not is_complete_and_valid(almost)
+
+
+def test_solve_grid_returns_valid_solution() -> None:
+    assert solve_grid(PUZZLE) == SOLVED
 
 
 # --- Widget behavior (needs QApplication) ---
@@ -130,3 +149,44 @@ def test_erase_and_undo_do_not_emit_new_mistakes(qapp: QApplication) -> None:
     board.undo()
 
     assert mistakes == [True]
+
+
+def test_arrow_keys_move_selection_between_cells(qapp: QApplication) -> None:
+    board = SudokuBoard()
+    board.load_grid(PUZZLE)
+    board.show()
+    board._select_cell(0, 2)
+    board._cells[(0, 2)].setFocus()
+
+    QTest.keyClick(board._cells[(0, 2)], Qt.Key.Key_Right)
+    assert board._selected == (0, 3)
+
+    QTest.keyClick(board._cells[(0, 3)], Qt.Key.Key_Down)
+    assert board._selected == (1, 3)
+
+
+def test_correct_entry_removes_matching_notes_from_all_peers(
+    qapp: QApplication,
+) -> None:
+    board = SudokuBoard()
+    board.load_grid(PUZZLE)
+    peer_cells = ((0, 3), (1, 2), (1, 1))
+    for peer in (*peer_cells, (4, 4)):
+        board._cells[peer].toggle_note(4)
+
+    board._select_cell(0, 2)
+    board.set_selected_value(4)
+
+    assert all(4 not in board._cells[peer].notes() for peer in peer_cells)
+    assert board._cells[(4, 4)].notes() == {4}
+
+
+def test_wrong_entry_keeps_matching_peer_notes(qapp: QApplication) -> None:
+    board = SudokuBoard()
+    board.load_grid(PUZZLE)
+    board._cells[(0, 3)].toggle_note(2)
+
+    board._select_cell(0, 2)
+    board.set_selected_value(2)
+
+    assert board._cells[(0, 3)].notes() == {2}

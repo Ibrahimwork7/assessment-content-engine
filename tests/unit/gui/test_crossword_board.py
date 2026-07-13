@@ -45,6 +45,7 @@ def test_load_puzzle_renders_active_and_black_cells(qapp: QApplication) -> None:
     assert len(board._cells) == 9
     assert board.size().width() == 186
     assert board.size().height() == 186
+    assert all(cell.width() == cell.height() for cell in board._cells.values())
     assert not board._cells[(0, 0)].black
     assert board._cells[(1, 1)].black
     assert board.active_clue is CAT

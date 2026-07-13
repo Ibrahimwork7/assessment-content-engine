@@ -78,7 +78,7 @@ def apply_dark_theme(application: QApplication) -> None:
             background: transparent;
         }}
         QLabel#HeroTitle {{
-            font-size: 52px;
+            font-size: 42px;
             font-weight: 800;
         }}
         QLabel#HeroKicker {{
@@ -331,7 +331,7 @@ def apply_dark_theme(application: QApplication) -> None:
         QLineEdit#SudokuCell[fixed="false"] {{
             background: #f8fbff;
             color: #07111f;
-            font-weight: 500;
+            font-weight: 900;
         }}
         QLineEdit#SudokuCell[related="true"] {{
             background: #e7f0fb;
@@ -387,13 +387,9 @@ def apply_dark_theme(application: QApplication) -> None:
             color: #7f1d1d;
         }}
         QWidget#CrosswordBoard {{
-            background: qlineargradient(
-                x1: 0, y1: 0, x2: 1, y2: 1,
-                stop: 0 #12203a,
-                stop: 1 #0c1526
-            );
-            border: 3px solid #1d2c49;
-            border-radius: 8px;
+            background: #2f4668;
+            border: 3px solid #2f4668;
+            border-radius: 4px;
         }}
         QScrollArea#CrosswordBoardViewport {{
             background: transparent;
@@ -403,46 +399,29 @@ def apply_dark_theme(application: QApplication) -> None:
             background: transparent;
         }}
         QLineEdit#CrosswordCell {{
-            border-radius: 2px;
-            border: 1px solid #26324c;
+            border-radius: 0;
+            border: 1px solid #bdc8d8;
             font-weight: 800;
         }}
         QLineEdit#CrosswordCell[black="false"] {{
-            background: qlineargradient(
-                x1: 0, y1: 0, x2: 0, y2: 1,
-                stop: 0 #243350,
-                stop: 1 #1a2740
-            );
-            color: #eef4ff;
+            background: #f8fbff;
+            color: #07111f;
         }}
         QLineEdit#CrosswordCell[highlighted="true"] {{
-            background: qlineargradient(
-                x1: 0, y1: 0, x2: 0, y2: 1,
-                stop: 0 #33508f,
-                stop: 1 #294173
-            );
-            color: #f4f8ff;
+            background: #e7f0fb;
+            color: #07111f;
         }}
         QLineEdit#CrosswordCell[completed="true"] {{
-            background: qlineargradient(
-                x1: 0, y1: 0, x2: 0, y2: 1,
-                stop: 0 #1f5138,
-                stop: 1 #163b27
-            );
-            color: #c9f5da;
+            color: #166534;
         }}
         QLineEdit#CrosswordCell[selected="true"] {{
-            background: qlineargradient(
-                x1: 0, y1: 0, x2: 0, y2: 1,
-                stop: 0 #5385e6,
-                stop: 1 #4066c0
-            );
-            border: 2px solid {PALETTE.accent_hover};
-            color: #ffffff;
+            background: #b9dcff;
+            border: 2px solid #2d5dbd;
+            color: #07111f;
         }}
         QLineEdit#CrosswordCell[conflict="true"] {{
-            background: #5b2130;
-            color: #ffd9df;
+            color: #b91c1c;
+            border: 2px solid #b91c1c;
         }}
         QLineEdit#CrosswordCell[black="true"] {{
             background: qlineargradient(
@@ -454,8 +433,8 @@ def apply_dark_theme(application: QApplication) -> None:
             color: #05070f;
         }}
         QLabel#CrosswordNumber {{
-            color: #a6b7db;
-            font-size: 8px;
+            color: #334155;
+            font-size: 11px;
             font-weight: 800;
             background: transparent;
         }}

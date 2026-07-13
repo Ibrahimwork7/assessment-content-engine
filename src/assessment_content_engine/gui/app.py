@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEasingCurve, QPropertyAnimation
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QTimer
 from PySide6.QtWidgets import QMainWindow, QStackedWidget, QWidget
 
 from assessment_content_engine.gui.assessment import AssessmentController, AssessmentMode
@@ -13,6 +13,7 @@ from assessment_content_engine.gui.views.crossword_view import CrosswordView
 from assessment_content_engine.gui.views.difficulty_view import DifficultyView
 from assessment_content_engine.gui.views.game_selection_view import GameSelectionView
 from assessment_content_engine.gui.views.home_view import HomeView
+from assessment_content_engine.gui.views.loading_view import PuzzleLoadingView
 from assessment_content_engine.gui.views.puzzle_view import PuzzleView
 from assessment_content_engine.gui.views.result_view import ResultView
 from assessment_content_engine.gui.views.rules_view import RulesView
@@ -70,6 +71,7 @@ class MainWindow(QMainWindow):
             on_back=self.show_difficulty,
             on_start=self.show_puzzle,
         )
+        self._loading = PuzzleLoadingView(self._state)
         self._puzzle = PuzzleView(
             self._state,
             self._puzzle_service,
@@ -105,6 +107,7 @@ class MainWindow(QMainWindow):
             self._game_selection,
             self._difficulty,
             self._rules,
+            self._loading,
             self._puzzle,
             self._sudoku,
             self._word_search,
@@ -137,6 +140,12 @@ class MainWindow(QMainWindow):
         self._navigate(self._rules)
 
     def show_puzzle(self) -> None:
+        self._loading.refresh()
+        self._navigate(self._loading)
+        QTimer.singleShot(80, self._open_selected_puzzle)
+
+    def _open_selected_puzzle(self) -> None:
+        """Generate and display the selected puzzle after the loading view paints."""
         # Each implemented game has a dedicated screen; others use the generic view.
         if self._state.selected_game is Game.SUDOKU:
             self._sudoku.refresh()
