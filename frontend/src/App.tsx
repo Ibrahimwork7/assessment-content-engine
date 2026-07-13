@@ -1,5 +1,8 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { ProtectedRoute } from './features/ProtectedRoute'
+import { CrosswordGame } from './games/CrosswordGame'
+import { SudokuGame } from './games/SudokuGame'
+import { WordSearchGame } from './games/WordSearchGame'
 import { AppLayout } from './layouts/AppLayout'
 import { DashboardPage } from './pages/DashboardPage'
 import { DifficultyPage } from './pages/DifficultyPage'
@@ -25,6 +28,9 @@ export default function App() {
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Route>
+        <Route path="/games/sudoku" element={<SudokuGame />} />
+        <Route path="/games/word-search" element={<WordSearchGame />} />
+        <Route path="/games/crossword" element={<CrosswordGame />} />
         <Route path="/results/:id" element={<ResultPage />} />
       </Route>
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
