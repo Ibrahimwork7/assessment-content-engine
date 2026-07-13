@@ -8,10 +8,9 @@ Assessment Content Engine is a standalone production application for building, v
 
 All three datasets are prepared, cleaned, versioned, and registered.
 
-The application is designed as a secure, modular data engineering system with a future FastAPI
-backend and a Supabase-backed application metadata layer. The first implementation is local-first
-and operated by the project owner. Authentication, API routes, and cloud-backed storage are
-deferred until their approved implementation tasks.
+The application is a secure, modular data engineering system with a FastAPI backend,
+Supabase-backed assessment persistence, and a React web frontend. Dataset processing remains
+server-side; browser clients communicate exclusively through HTTP APIs.
 
 ## Production Principles
 
@@ -31,7 +30,8 @@ Core principles:
 
 - Python: 3.12
 - Package manager: uv
-- Backend: FastAPI, implemented in a later approved task
+- Backend: FastAPI
+- Frontend: React 18, Vite, and TypeScript
 - Metadata database: Supabase Postgres for dataset metadata and operational state
 - Authentication: deferred until required
 - Export formats: CSV, JSON, and Parquet, with implementation dependencies added when the export module is built
@@ -164,11 +164,11 @@ engine selects eligible puzzles by game and difficulty, excludes puzzles already
 same user, and returns a typed `Puzzle` dataclass containing the puzzle id, game, difficulty, and
 domain puzzle object.
 
-Version 1 stores local completion history in `data/player_history.json`. Each entry records the
-user id, game, puzzle id, and completion timestamp. This is intentionally local-only; there is no
-cloud synchronization in the final backend phase.
+Completion history and assessment sessions are persisted through the backend's Supabase storage
+module. Failed writes use a durable local retry queue and are delivered automatically when the
+connection returns.
 
-## Desktop GUI
+## Legacy Desktop GUI
 
 `src/assessment_content_engine/gui/` contains the desktop application. It provides a dark home
 dashboard, playable Sudoku, Word Search, and Crossword screens, timers, pause/restart controls,
@@ -181,6 +181,27 @@ Launch the app locally with:
 ```bash
 uv run assessment-engine-gui
 ```
+
+The desktop GUI remains available during migration and has not been deleted. The React frontend
+is the active replacement surface; the desktop package can move to a legacy folder after the
+remaining backend web contracts reach parity.
+
+## Web Frontend
+
+`frontend/` contains the React 18, Vite, and TypeScript application. It uses React Router,
+Axios, Zustand, Tailwind CSS, Framer Motion, and Lucide icons. It includes protected routing,
+account screens, game selection, rules, result and history screens, and responsive Sudoku,
+Word Search, and Crossword boards.
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+The local Vite server proxies `/api` to FastAPI on `127.0.0.1:8000`. For deployment, set
+`VITE_API_URL` to the public backend URL. See `frontend/README.md` for the backend contract gaps
+that remain before production authentication and persisted web submissions are available.
 
 ## HTTP API
 
