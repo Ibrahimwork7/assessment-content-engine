@@ -55,6 +55,9 @@ _FAMILIAR_CLUES = {
     "DEEP": "Extending far below the surface",
     "COLD": "Having a low temperature",
     "SNAP": "Break suddenly with a sharp sound",
+    "BREAK": "Separate into pieces or stop working",
+    "CLEAR": "Easy to see through or understand",
+    "CUT": "Divide with a knife or another sharp tool",
     "CHARGE": "The price asked for something",
     "ACTIVE": "Busy and energetic",
     "DOUBLE": "Twice as much",
@@ -177,8 +180,21 @@ def _number_clues(placements: list[Placement]) -> tuple[CrosswordClue, ...]:
 def rank_crossword_candidates(
     candidates: list[tuple[str, str]], config: CrosswordConfig
 ) -> list[tuple[str, str]]:
-    """Rank candidates for the vocabulary and density implied by a grid size."""
-    eligible = [(answer, clue) for answer, clue in candidates if len(answer) <= config.grid_size]
+    """Rank candidates while keeping difficulty pools varied in answer length."""
+    profile_max_length = (
+        6
+        if config.grid_size <= 9
+        else 8
+        if config.grid_size <= 11
+        else 11
+        if config.grid_size <= 13
+        else config.grid_size
+    )
+    eligible = [
+        (answer, clue)
+        for answer, clue in candidates
+        if len(answer) <= profile_max_length
+    ]
     letter_frequency: dict[str, int] = {}
     for answer, _clue in eligible:
         for letter in set(answer):
@@ -192,15 +208,53 @@ def rank_crossword_candidates(
         clue_words = len(clue.split())
         length = len(answer)
         if config.grid_size <= 9:
-            return (abs(length - 4), source_index, -overlap_density, clue_words, len(clue))
+            familiar = 0 if answer in _FAMILIAR_CLUES else 1
+            return (
+                familiar,
+                abs(length - 4),
+                source_index,
+                -overlap_density,
+                clue_words,
+                len(clue),
+            )
         if config.grid_size <= 11:
             return (abs(length - 6), source_index, -overlap_density, clue_words)
         if config.grid_size <= 13:
             return (abs(length - 8), source_index, -overlap_density, -clue_words)
         return (-length, source_index, -clue_words, -overlap_density)
 
-    ranked = sorted(enumerate(eligible), key=rank)
-    return [candidate for _index, candidate in ranked]
+    ranked = [candidate for _index, candidate in sorted(enumerate(eligible), key=rank)]
+    preferred_lengths: tuple[int, ...]
+    if config.grid_size <= 9:
+        preferred_lengths = (4, 3, 6, 4, 5, 6)
+    elif config.grid_size <= 11:
+        preferred_lengths = (6, 5, 7, 6, 4, 8, 5, 3)
+    elif config.grid_size <= 13:
+        preferred_lengths = (8, 7, 9, 8, 6, 10, 7, 5, 11, 4, 3)
+    else:
+        preferred_lengths = tuple(range(config.grid_size, MIN_ANSWER_LENGTH - 1, -1))
+    return _interleave_answer_lengths(ranked, preferred_lengths)
+
+
+def _interleave_answer_lengths(
+    ranked: list[tuple[str, str]], preferred_lengths: tuple[int, ...]
+) -> list[tuple[str, str]]:
+    """Round-robin ranked answers by length without changing per-length quality."""
+    buckets: dict[int, list[tuple[str, str]]] = {}
+    for candidate in ranked:
+        buckets.setdefault(len(candidate[0]), []).append(candidate)
+
+    remaining_lengths = tuple(
+        length for length in sorted(buckets) if length not in preferred_lengths
+    )
+    length_order = preferred_lengths + remaining_lengths
+    ordered: list[tuple[str, str]] = []
+    while any(buckets.values()):
+        for length in length_order:
+            bucket = buckets.get(length)
+            if bucket:
+                ordered.append(bucket.pop(0))
+    return ordered
 
 
 def build_crossword(
@@ -226,11 +280,29 @@ def build_crossword(
     clue_of = dict(pool)
     best: list[Placement] = []
     budget = [config.max_attempts]
+    required_length_variety = min(
+        2,
+        config.word_count,
+        len({len(answer) for answer, _clue in pool}),
+    )
+
+    def quality(placements: list[Placement]) -> tuple[int, int]:
+        return (len(placements), len({len(answer) for answer, *_rest in placements}))
+
+    def target_reached(placements: list[Placement]) -> bool:
+        return (
+            len(placements) >= config.word_count
+            and quality(placements)[1] >= required_length_variety
+        )
 
     def search(placed: list[Placement], used: set[str]) -> None:
-        if len(placed) > len(best):
+        if quality(placed) > quality(best):
             best[:] = placed
-        if len(best) >= config.word_count or budget[0] <= 0:
+        if (
+            target_reached(best)
+            or len(placed) >= config.word_count
+            or budget[0] <= 0
+        ):
             return
         for answer, _clue in pool:
             if answer in used:
@@ -253,7 +325,7 @@ def build_crossword(
                 used.discard(answer)
                 for cell in added:
                     del occupied[cell]
-                if len(best) >= config.word_count or budget[0] <= 0:
+                if target_reached(best) or budget[0] <= 0:
                     return
 
     search([], set())

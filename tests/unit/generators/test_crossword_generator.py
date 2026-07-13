@@ -83,3 +83,43 @@ def test_candidate_ranking_scales_vocabulary_with_grid_size() -> None:
     assert easy[0][0] == "CAT"
     assert medium[0][0] == "PLANET"
     assert expert[0][0] == "LEXICOGRAPHICAL"
+
+
+def test_candidate_ranking_varies_answer_lengths_within_each_level() -> None:
+    candidates = [
+        ("CAT", "Common pet"),
+        ("DOG", "Common pet that barks"),
+        ("PLAY", "Take part in a game"),
+        ("FALL", "Season after summer"),
+        ("APPLE", "Common fruit"),
+        ("HOUSE", "A place where people live"),
+        ("PLANET", "World orbiting a star"),
+        ("MARKET", "Place where goods are sold"),
+    ]
+
+    for grid_size in (9, 11, 13, 15):
+        ranked = rank_crossword_candidates(
+            candidates,
+            CrosswordConfig(grid_size=grid_size),
+        )
+        first_lengths = {len(answer) for answer, _clue in ranked[:4]}
+        assert len(first_lengths) >= 3
+
+
+def test_build_prefers_mixed_answer_lengths_when_available() -> None:
+    candidates = [
+        ("CAT", "Common pet"),
+        ("CART", "Wheeled carrier"),
+        ("TRACE", "Follow a path"),
+        ("REACT", "Respond to something"),
+        ("ART", "Creative work"),
+        ("TART", "Having a sharp sour taste"),
+    ]
+
+    puzzle = build_crossword(
+        candidates,
+        CrosswordConfig(grid_size=9, word_count=4),
+        seed=4,
+    )
+
+    assert len({clue.length for clue in puzzle.clues}) >= 2
