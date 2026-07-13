@@ -163,3 +163,16 @@ def test_finish_confirmation_does_not_trigger_focus_loss(
     assert terminated == []
     assert service.completed == []
     controller.end_session()
+
+
+def test_finish_confirmation_returns_true_for_yes(
+    qapp: QApplication,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        QMessageBox,
+        "question",
+        lambda *_args, **_kwargs: QMessageBox.StandardButton.Yes,
+    )
+
+    assert confirm_finish(QWidget())

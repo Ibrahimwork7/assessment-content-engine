@@ -33,4 +33,4 @@ def confirm_finish(parent: QWidget) -> bool:
     finally:
         if isinstance(application, QApplication):
             application.setProperty(INTERNAL_DIALOG_PROPERTY, previous_guard)
-    return answer is QMessageBox.StandardButton.Yes
+    return answer == QMessageBox.StandardButton.Yes

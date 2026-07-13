@@ -154,3 +154,17 @@ def test_finish_can_be_cancelled(
 
     assert not view._completed
     assert events == []
+
+
+def test_finish_confirmation_yes_submits_assessment(
+    qapp: QApplication, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    view, service, events = _make_view()
+    view.refresh()
+    monkeypatch.setattr(crossword_view_module, "confirm_finish", lambda _parent: True)
+
+    view._confirm_finish()
+
+    assert view._completed
+    assert service.completed_ids == ["crossword:test"]
+    assert events == ["complete"]
