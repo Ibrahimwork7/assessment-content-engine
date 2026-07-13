@@ -28,7 +28,7 @@ from assessment_content_engine.gui.assessment import (
     JsonValue,
     TerminationReason,
 )
-from assessment_content_engine.gui.components.buttons import GhostButton, PrimaryButton
+from assessment_content_engine.gui.components.buttons import PrimaryButton
 from assessment_content_engine.gui.components.cards import PanelCard
 from assessment_content_engine.gui.components.dialogs import show_error
 from assessment_content_engine.gui.components.layout import ScreenHeader, configure_screen_layout
@@ -77,19 +77,12 @@ class WordSearchView(QWidget):
         *,
         on_back: Callable[[], None],
         on_complete: Callable[[AssessmentResult], None],
-        on_home: Callable[[], None] | None = None,
-        on_new_game: Callable[[], None] | None = None,
-        on_select_game: Callable[[], None] | None = None,
         assessment: AssessmentController | None = None,
     ) -> None:
         super().__init__()
         self._state = state
         self._service = service
         self._on_complete = on_complete
-        self._on_back = on_back
-        self._on_home = on_home or on_back
-        self._on_new_game = on_new_game or on_back
-        self._on_select_game = on_select_game or on_back
         self._assessment = assessment
         self._grid = WordSearchGrid()
         self._timer = GameTimer()
@@ -104,23 +97,11 @@ class WordSearchView(QWidget):
 
         finish_button = PrimaryButton("Finish Assessment")
         finish_button.clicked.connect(self._finish_early)
-        back_button = GhostButton("Back")
-        back_button.clicked.connect(lambda: self._leave(self._on_back))
-        new_game_button = GhostButton("New Game")
-        new_game_button.clicked.connect(lambda: self._leave(self._on_new_game))
-        games_button = GhostButton("Games")
-        games_button.clicked.connect(lambda: self._leave(self._on_select_game))
-        home_button = GhostButton("Home")
-        home_button.clicked.connect(lambda: self._leave(self._on_home))
 
         controls = QHBoxLayout()
         controls.setSpacing(14)
         controls.addWidget(self._timer)
         controls.addStretch(1)
-        controls.addWidget(back_button)
-        controls.addWidget(new_game_button)
-        controls.addWidget(games_button)
-        controls.addWidget(home_button)
         controls.addWidget(finish_button)
 
         self._play_page = self._build_play_page()
@@ -252,16 +233,7 @@ class WordSearchView(QWidget):
     def _finish_early(self) -> None:
         self._finish(completed=False, reason="Finished early")
 
-    def _leave(self, destination: Callable[[], None]) -> None:
-        self._finish(completed=False, reason="Left game", destination=destination)
-
-    def _finish(
-        self,
-        *,
-        completed: bool,
-        reason: str,
-        destination: Callable[[], None] | None = None,
-    ) -> None:
+    def _finish(self, *, completed: bool, reason: str) -> None:
         if self._completed:
             return
         self._completed = True
@@ -289,10 +261,7 @@ class WordSearchView(QWidget):
                 show_error(self, "Word Search Error", str(exc))
         if self._assessment is not None:
             self._assessment.end_session()
-        if destination is not None:
-            destination()
-        else:
-            self._on_complete(result)
+        self._on_complete(result)
 
     def _handle_assessment_terminated(
         self,

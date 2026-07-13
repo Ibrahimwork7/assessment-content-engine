@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from assessment_content_engine.core import EngineError
-from assessment_content_engine.domain import Difficulty, SudokuPuzzle
+from assessment_content_engine.domain import SudokuPuzzle
 from assessment_content_engine.gui.assessment import (
     AssessmentController,
     AssessmentSnapshot,
@@ -65,7 +65,6 @@ class SudokuView(QWidget):
         *,
         on_back: Callable[[], None],
         on_return_to_games: Callable[[], None],
-        on_home: Callable[[], None] | None = None,
         on_new_game: Callable[[], None] | None = None,
         assessment: AssessmentController | None = None,
     ) -> None:
@@ -74,8 +73,6 @@ class SudokuView(QWidget):
         self._state = state
         self._service = service
         self._on_return_to_games = on_return_to_games
-        self._on_back = on_back
-        self._on_home = on_home or on_back
         self._on_new_game = on_new_game or on_back
         self._board = SudokuBoard()
         self._timer = GameTimer()
@@ -83,7 +80,6 @@ class SudokuView(QWidget):
         self._notes_enabled = False
         self._mistakes = 0
         self._assessment = assessment
-        self._difficulty_buttons: dict[Difficulty, GhostButton] = {}
 
         layout = QVBoxLayout(self)
         configure_screen_layout(layout)
@@ -106,7 +102,6 @@ class SudokuView(QWidget):
 
     def refresh(self) -> None:
         """Entry point called by navigation when the Sudoku screen is shown."""
-        self._sync_difficulty_selector()
         self._load_puzzle()
 
     # --- page construction -------------------------------------------------
@@ -122,7 +117,6 @@ class SudokuView(QWidget):
         board_layout = QVBoxLayout(board_column)
         board_layout.setContentsMargins(0, 0, 0, 0)
         board_layout.setSpacing(18)
-        board_layout.addWidget(self._difficulty_bar())
         board_layout.addStretch(1)
         board_layout.addWidget(self._board, alignment=Qt.AlignmentFlag.AlignCenter)
         board_layout.addStretch(1)
@@ -164,18 +158,6 @@ class SudokuView(QWidget):
         finish.setObjectName("SudokuNewGameButton")
         finish.clicked.connect(self._finish_early)
         side_layout.addWidget(finish)
-        navigation = QHBoxLayout()
-        navigation.setSpacing(8)
-        new_game = GhostButton("New Game")
-        new_game.clicked.connect(lambda: self._leave(self._on_new_game))
-        games = GhostButton("Games")
-        games.clicked.connect(lambda: self._leave(self._on_return_to_games))
-        home = GhostButton("Home")
-        home.clicked.connect(lambda: self._leave(self._on_home))
-        navigation.addWidget(new_game)
-        navigation.addWidget(games)
-        navigation.addWidget(home)
-        side_layout.addLayout(navigation)
         side_layout.addStretch(1)
 
         page_layout.addWidget(board_column, 65)
@@ -215,26 +197,6 @@ class SudokuView(QWidget):
         page_layout.addStretch(1)
         return page
 
-    def _difficulty_bar(self) -> QWidget:
-        bar = QWidget()
-        bar.setObjectName("SudokuDifficultyBar")
-        layout = QHBoxLayout(bar)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(8)
-        label = QLabel("Difficulty:")
-        label.setObjectName("SudokuDifficultyLabel")
-        layout.addWidget(label)
-        for difficulty in Difficulty:
-            button = GhostButton(difficulty.value.title())
-            button.setObjectName("SudokuDifficultyButton")
-            button.clicked.connect(
-                lambda _checked=False, value=difficulty: self._change_difficulty(value)
-            )
-            self._difficulty_buttons[difficulty] = button
-            layout.addWidget(button)
-        layout.addStretch(1)
-        return bar
-
     def _utility_controls(self) -> QGridLayout:
         controls = QGridLayout()
         controls.setSpacing(14)
@@ -249,13 +211,9 @@ class SudokuView(QWidget):
         self._notes.setObjectName("SudokuToolButton")
         self._notes.setCheckable(True)
         self._notes.clicked.connect(self._toggle_notes)
-        back = GhostButton("Back")
-        back.clicked.connect(lambda: self._leave(self._on_back))
-
         controls.addWidget(undo, 0, 0)
         controls.addWidget(eraser, 0, 1)
-        controls.addWidget(self._notes, 1, 0)
-        controls.addWidget(back, 1, 1)
+        controls.addWidget(self._notes, 0, 2)
         return controls
 
     def _number_keypad(self) -> QGridLayout:
@@ -276,7 +234,6 @@ class SudokuView(QWidget):
             return
 
         difficulty = self._state.selected_difficulty
-        self._refresh_difficulty_buttons()
         try:
             puzzle = self._service.next_puzzle(
                 self._state.selected_game,
@@ -316,26 +273,6 @@ class SudokuView(QWidget):
             )
 
     # --- interaction -------------------------------------------------------
-
-    def _change_difficulty(self, difficulty: Difficulty) -> None:
-        if difficulty is self._state.selected_difficulty:
-            return
-        self._leave(lambda: self._continue_with_difficulty(difficulty))
-
-    def _continue_with_difficulty(self, difficulty: Difficulty) -> None:
-        self._state.selected_difficulty = difficulty
-        self._on_new_game()
-
-    def _sync_difficulty_selector(self) -> None:
-        self._refresh_difficulty_buttons()
-
-    def _refresh_difficulty_buttons(self) -> None:
-        for difficulty, button in self._difficulty_buttons.items():
-            active = difficulty is self._state.selected_difficulty
-            button.setProperty("activeDifficulty", active)
-            style = button.style()
-            style.unpolish(button)
-            style.polish(button)
 
     def _enter_number(self, value: int) -> None:
         if self._completed:
@@ -420,20 +357,7 @@ class SudokuView(QWidget):
     def _finish_early(self) -> None:
         self._finish_assessment(completed=False, reason="Finished early")
 
-    def _leave(self, destination: Callable[[], None]) -> None:
-        self._finish_assessment(
-            completed=False,
-            reason="Left game",
-            destination=destination,
-        )
-
-    def _finish_assessment(
-        self,
-        *,
-        completed: bool,
-        reason: str,
-        destination: Callable[[], None] | None = None,
-    ) -> None:
+    def _finish_assessment(self, *, completed: bool, reason: str) -> None:
         if self._completed:
             return
         self._completed = True
@@ -471,8 +395,6 @@ class SudokuView(QWidget):
                 show_error(self, "Sudoku Error", str(exc))
         if self._assessment is not None:
             self._assessment.end_session()
-        if destination is not None:
-            destination()
 
     def _record_assessment_progress(self) -> None:
         if self._assessment is not None:

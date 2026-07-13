@@ -8,7 +8,6 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import (
     QFrame,
-    QGridLayout,
     QHBoxLayout,
     QLabel,
     QScrollArea,
@@ -24,7 +23,7 @@ from assessment_content_engine.gui.assessment import (
     JsonValue,
     TerminationReason,
 )
-from assessment_content_engine.gui.components.buttons import GhostButton, PrimaryButton
+from assessment_content_engine.gui.components.buttons import PrimaryButton
 from assessment_content_engine.gui.components.cards import PanelCard
 from assessment_content_engine.gui.components.crossword_board import (
     ClueKey,
@@ -98,19 +97,12 @@ class CrosswordView(QWidget):
         *,
         on_back: Callable[[], None],
         on_complete: Callable[[AssessmentResult], None],
-        on_home: Callable[[], None] | None = None,
-        on_new_game: Callable[[], None] | None = None,
-        on_select_game: Callable[[], None] | None = None,
         assessment: AssessmentController | None = None,
     ) -> None:
         super().__init__()
         self._state = state
         self._service = service
         self._on_complete = on_complete
-        self._on_back = on_back
-        self._on_home = on_home or on_back
-        self._on_new_game = on_new_game or on_back
-        self._on_select_game = on_select_game or on_back
         self._assessment = assessment
         self._board = CrosswordBoard()
         self._timer = GameTimer()
@@ -170,26 +162,11 @@ class CrosswordView(QWidget):
         # Controls sit cleanly above the clue list.
         finish_button = PrimaryButton("Finish Assessment")
         finish_button.clicked.connect(self._finish_early)
-        back_button = GhostButton("Back")
-        back_button.clicked.connect(lambda: self._leave(self._on_back))
-        new_game_button = GhostButton("New Game")
-        new_game_button.clicked.connect(lambda: self._leave(self._on_new_game))
-        games_button = GhostButton("Games")
-        games_button.clicked.connect(lambda: self._leave(self._on_select_game))
-        home_button = GhostButton("Home")
-        home_button.clicked.connect(lambda: self._leave(self._on_home))
         controls = QHBoxLayout()
         controls.setSpacing(12)
         controls.addWidget(self._timer)
         controls.addStretch(1)
         controls.addWidget(finish_button)
-        navigation = QGridLayout()
-        navigation.setHorizontalSpacing(8)
-        navigation.setVerticalSpacing(8)
-        navigation.addWidget(back_button, 0, 0)
-        navigation.addWidget(new_game_button, 0, 1)
-        navigation.addWidget(games_button, 1, 0)
-        navigation.addWidget(home_button, 1, 1)
 
         self._progress = QLabel("")
         self._progress.setObjectName("SectionTitle")
@@ -223,7 +200,6 @@ class CrosswordView(QWidget):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
 
         clues_layout.addLayout(controls)
-        clues_layout.addLayout(navigation)
         clues_layout.addWidget(self._progress)
         clues_layout.addWidget(scroll, 1)
 
@@ -293,16 +269,7 @@ class CrosswordView(QWidget):
     def _finish_early(self) -> None:
         self._finish(completed=False, reason="Finished early")
 
-    def _leave(self, destination: Callable[[], None]) -> None:
-        self._finish(completed=False, reason="Left game", destination=destination)
-
-    def _finish(
-        self,
-        *,
-        completed: bool,
-        reason: str,
-        destination: Callable[[], None] | None = None,
-    ) -> None:
+    def _finish(self, *, completed: bool, reason: str) -> None:
         if self._completed:
             return
         self._completed = True
@@ -330,10 +297,7 @@ class CrosswordView(QWidget):
                 show_error(self, "Crossword Error", str(exc))
         if self._assessment is not None:
             self._assessment.end_session()
-        if destination is not None:
-            destination()
-        else:
-            self._on_complete(result)
+        self._on_complete(result)
 
     def _handle_assessment_terminated(
         self,

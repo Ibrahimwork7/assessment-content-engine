@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QPushButton
 
 from assessment_content_engine.domain import Difficulty, WordSearchPuzzle
 from assessment_content_engine.domain.word_search import WordPlacement
@@ -127,13 +127,9 @@ def test_view_has_no_pause_control(qapp: QApplication) -> None:
     assert not hasattr(view, "_pause_button")
 
 
-def test_back_finishes_attempt_before_navigation(qapp: QApplication) -> None:
-    view, service, events = _make_view()
+def test_active_game_only_offers_finish(qapp: QApplication) -> None:
+    view, _service, _events = _make_view()
     view.refresh()
 
-    view._leave(view._on_back)
-
-    assert view._completed
-    assert not view._state.completed
-    assert service.completed_ids == ["word_search:test"]
-    assert events == ["back"]
+    labels = {button.text() for button in view.findChildren(QPushButton)}
+    assert labels == {"Finish Assessment"}

@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QPushButton
 
 from assessment_content_engine.domain import Difficulty, SudokuPuzzle
-from assessment_content_engine.gui.components.buttons import GhostButton
 from assessment_content_engine.gui.services.puzzle_service import PuzzleService
 from assessment_content_engine.gui.state.session_state import SessionState
 from assessment_content_engine.gui.views.sudoku_view import (
@@ -96,10 +95,21 @@ def test_sudoku_controls_include_no_pause_button(qapp: QApplication) -> None:
 def test_sudoku_controls_remove_hint_master_and_extreme(qapp: QApplication) -> None:
     view, _service, _events = _make_view(NEAR_SOLVED)
     view.refresh()
-    button_labels = {button.text() for button in view.findChildren(GhostButton)}
+    board_page = view._stack.widget(_BOARD_PAGE)
+    button_labels = {
+        button.text() for button in board_page.findChildren(QPushButton)
+    }
     assert "Hint" not in button_labels
     assert "Master" not in button_labels
     assert "Extreme" not in button_labels
+    assert {"Back", "Home", "Games", "New Game"}.isdisjoint(button_labels)
+    assert button_labels == {
+        "Undo",
+        "Eraser",
+        "Notes",
+        "Finish Assessment",
+        *{str(number) for number in range(1, 10)},
+    }
 
 
 def test_keypad_eraser_and_undo_update_selected_cell(qapp: QApplication) -> None:
@@ -159,15 +169,3 @@ def test_return_to_games_callback(qapp: QApplication) -> None:
     view.refresh()
     view._on_return_to_games()
     assert events == ["games"]
-
-
-def test_back_finishes_attempt_before_navigation(qapp: QApplication) -> None:
-    view, service, events = _make_view(NEAR_SOLVED)
-    view.refresh()
-
-    view._leave(view._on_back)
-
-    assert view._completed
-    assert not view._state.completed
-    assert service.completed_ids == ["sudoku:test"]
-    assert events == ["back"]

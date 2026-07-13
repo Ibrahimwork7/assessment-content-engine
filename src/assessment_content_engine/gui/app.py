@@ -81,7 +81,6 @@ class MainWindow(QMainWindow):
             self._puzzle_service,
             on_back=self.show_difficulty,
             on_return_to_games=self.show_game_selection,
-            on_home=self.show_home,
             on_new_game=self.show_rules,
             assessment=self._assessment,
         )
@@ -90,9 +89,6 @@ class MainWindow(QMainWindow):
             self._puzzle_service,
             on_back=self.show_difficulty,
             on_complete=self.show_result,
-            on_home=self.show_home,
-            on_new_game=self.show_rules,
-            on_select_game=self.show_game_selection,
             assessment=self._assessment,
         )
         self._crossword = CrosswordView(
@@ -100,9 +96,6 @@ class MainWindow(QMainWindow):
             self._puzzle_service,
             on_back=self.show_difficulty,
             on_complete=self.show_result,
-            on_home=self.show_home,
-            on_new_game=self.show_rules,
-            on_select_game=self.show_game_selection,
             assessment=self._assessment,
         )
         self._result = ResultView(self._state, on_home=self.show_home)
