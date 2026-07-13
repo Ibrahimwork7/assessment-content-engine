@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import pytest
 from PySide6.QtWidgets import QApplication, QPushButton
 
 from assessment_content_engine.domain import Difficulty, WordSearchPuzzle
 from assessment_content_engine.domain.word_search import WordPlacement
 from assessment_content_engine.gui.services.puzzle_service import PuzzleService
 from assessment_content_engine.gui.state.session_state import SessionState
+from assessment_content_engine.gui.views import word_search_view as word_search_view_module
 from assessment_content_engine.gui.views.word_search_view import (
     WordSearchView,
     match_placement,
@@ -133,3 +135,16 @@ def test_active_game_only_offers_finish(qapp: QApplication) -> None:
 
     labels = {button.text() for button in view.findChildren(QPushButton)}
     assert labels == {"Finish Assessment"}
+
+
+def test_finish_can_be_cancelled(
+    qapp: QApplication, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    view, _service, events = _make_view()
+    view.refresh()
+    monkeypatch.setattr(word_search_view_module, "confirm_finish", lambda _parent: False)
+
+    view._confirm_finish()
+
+    assert not view._completed
+    assert events == []

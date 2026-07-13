@@ -30,7 +30,7 @@ from assessment_content_engine.gui.components.crossword_board import (
     CrosswordBoard,
     clue_key,
 )
-from assessment_content_engine.gui.components.dialogs import show_error
+from assessment_content_engine.gui.components.dialogs import confirm_finish, show_error
 from assessment_content_engine.gui.components.layout import ScreenHeader, configure_screen_layout
 from assessment_content_engine.gui.components.timer import GameTimer
 from assessment_content_engine.gui.scoring import (
@@ -152,7 +152,7 @@ class CrosswordView(QWidget):
 
         # Controls sit cleanly above the clue list.
         finish_button = PrimaryButton("Finish Assessment")
-        finish_button.clicked.connect(self._finish_early)
+        finish_button.clicked.connect(self._confirm_finish)
         controls = QHBoxLayout()
         controls.setSpacing(12)
         controls.addWidget(self._timer)
@@ -205,17 +205,19 @@ class CrosswordView(QWidget):
 
         difficulty = self._state.selected_difficulty
         self._header.set_subtitle(f"Difficulty: {difficulty.value.title()}")
-        try:
-            puzzle = self._service.next_puzzle(
-                self._state.selected_game,
-                difficulty,
-                self._state.user_id,
-            )
-        except EngineError as exc:
-            self._state.last_error = str(exc)
-            self._status.setText("Puzzle could not be loaded.")
-            show_error(self, "Crossword Error", str(exc))
-            return
+        puzzle = self._state.current_puzzle
+        if puzzle is None:
+            try:
+                puzzle = self._service.next_puzzle(
+                    self._state.selected_game,
+                    difficulty,
+                    self._state.user_id,
+                )
+            except EngineError as exc:
+                self._state.last_error = str(exc)
+                self._status.setText("Puzzle could not be loaded.")
+                show_error(self, "Crossword Error", str(exc))
+                return
 
         content = puzzle.content
         if not isinstance(content, CrosswordPuzzle):
@@ -256,6 +258,10 @@ class CrosswordView(QWidget):
         completed = self._board.is_completed()
         reason = "Completed" if completed else "Submitted"
         self._finish(completed=completed, reason=reason)
+
+    def _confirm_finish(self) -> None:
+        if confirm_finish(self):
+            self._finish_early()
 
     def _finish(self, *, completed: bool, reason: str) -> None:
         if self._completed:

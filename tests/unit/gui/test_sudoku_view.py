@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import pytest
 from PySide6.QtWidgets import QApplication, QPushButton
 
 from assessment_content_engine.domain import Difficulty, SudokuPuzzle
 from assessment_content_engine.gui.services.puzzle_service import PuzzleService
 from assessment_content_engine.gui.state.session_state import SessionState
+from assessment_content_engine.gui.views import sudoku_view as sudoku_view_module
 from assessment_content_engine.gui.views.sudoku_view import (
     _BOARD_PAGE,
     _COMPLETED_PAGE,
@@ -169,3 +171,16 @@ def test_return_to_games_callback(qapp: QApplication) -> None:
     view.refresh()
     view._on_return_to_games()
     assert events == ["games"]
+
+
+def test_finish_can_be_cancelled(
+    qapp: QApplication, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    view, _service, events = _make_view(NEAR_SOLVED)
+    view.refresh()
+    monkeypatch.setattr(sudoku_view_module, "confirm_finish", lambda _parent: False)
+
+    view._confirm_finish()
+
+    assert not view._completed
+    assert events == []

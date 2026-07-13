@@ -28,7 +28,7 @@ from assessment_content_engine.gui.assessment import (
     TerminationReason,
 )
 from assessment_content_engine.gui.components.buttons import GhostButton, PrimaryButton
-from assessment_content_engine.gui.components.dialogs import show_error
+from assessment_content_engine.gui.components.dialogs import confirm_finish, show_error
 from assessment_content_engine.gui.components.layout import configure_screen_layout
 from assessment_content_engine.gui.components.sudoku_board import (
     SudokuBoard,
@@ -155,7 +155,7 @@ class SudokuView(QWidget):
         side_layout.addLayout(self._number_keypad())
         finish = PrimaryButton("Finish Assessment")
         finish.setObjectName("SudokuNewGameButton")
-        finish.clicked.connect(self._finish_early)
+        finish.clicked.connect(self._confirm_finish)
         side_layout.addWidget(finish)
         side_layout.addStretch(1)
 
@@ -233,17 +233,19 @@ class SudokuView(QWidget):
             return
 
         difficulty = self._state.selected_difficulty
-        try:
-            puzzle = self._service.next_puzzle(
-                self._state.selected_game,
-                difficulty,
-                self._state.user_id,
-            )
-        except EngineError as exc:
-            self._state.last_error = str(exc)
-            self._status.setText("Puzzle could not be loaded.")
-            show_error(self, "Sudoku Error", str(exc))
-            return
+        puzzle = self._state.current_puzzle
+        if puzzle is None:
+            try:
+                puzzle = self._service.next_puzzle(
+                    self._state.selected_game,
+                    difficulty,
+                    self._state.user_id,
+                )
+            except EngineError as exc:
+                self._state.last_error = str(exc)
+                self._status.setText("Puzzle could not be loaded.")
+                show_error(self, "Sudoku Error", str(exc))
+                return
 
         content = puzzle.content
         if not isinstance(content, SudokuPuzzle):
@@ -355,6 +357,10 @@ class SudokuView(QWidget):
 
     def _finish_early(self) -> None:
         self._finish_assessment(completed=False, reason="Finished early")
+
+    def _confirm_finish(self) -> None:
+        if confirm_finish(self):
+            self._finish_early()
 
     def _finish_assessment(self, *, completed: bool, reason: str) -> None:
         if self._completed:

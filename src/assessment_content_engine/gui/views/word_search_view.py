@@ -30,7 +30,7 @@ from assessment_content_engine.gui.assessment import (
 )
 from assessment_content_engine.gui.components.buttons import PrimaryButton
 from assessment_content_engine.gui.components.cards import PanelCard
-from assessment_content_engine.gui.components.dialogs import show_error
+from assessment_content_engine.gui.components.dialogs import confirm_finish, show_error
 from assessment_content_engine.gui.components.layout import ScreenHeader, configure_screen_layout
 from assessment_content_engine.gui.components.timer import GameTimer
 from assessment_content_engine.gui.components.word_search_grid import Cell, WordSearchGrid
@@ -96,7 +96,7 @@ class WordSearchView(QWidget):
         self._header = ScreenHeader("Word Search", "Loading puzzle...")
 
         finish_button = PrimaryButton("Finish Assessment")
-        finish_button.clicked.connect(self._finish_early)
+        finish_button.clicked.connect(self._confirm_finish)
 
         controls = QHBoxLayout()
         controls.setSpacing(14)
@@ -171,17 +171,19 @@ class WordSearchView(QWidget):
 
         difficulty = self._state.selected_difficulty
         self._header.set_subtitle(f"Difficulty: {difficulty.value.title()}")
-        try:
-            puzzle = self._service.next_puzzle(
-                self._state.selected_game,
-                difficulty,
-                self._state.user_id,
-            )
-        except EngineError as exc:
-            self._state.last_error = str(exc)
-            self._status.setText("Puzzle could not be loaded.")
-            show_error(self, "Word Search Error", str(exc))
-            return
+        puzzle = self._state.current_puzzle
+        if puzzle is None:
+            try:
+                puzzle = self._service.next_puzzle(
+                    self._state.selected_game,
+                    difficulty,
+                    self._state.user_id,
+                )
+            except EngineError as exc:
+                self._state.last_error = str(exc)
+                self._status.setText("Puzzle could not be loaded.")
+                show_error(self, "Word Search Error", str(exc))
+                return
 
         content = puzzle.content
         if not isinstance(content, WordSearchPuzzle):
@@ -232,6 +234,10 @@ class WordSearchView(QWidget):
 
     def _finish_early(self) -> None:
         self._finish(completed=False, reason="Finished early")
+
+    def _confirm_finish(self) -> None:
+        if confirm_finish(self):
+            self._finish_early()
 
     def _finish(self, *, completed: bool, reason: str) -> None:
         if self._completed:

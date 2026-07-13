@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QTimer
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation
 from PySide6.QtWidgets import QMainWindow, QStackedWidget, QWidget
 
 from assessment_content_engine.gui.assessment import AssessmentController, AssessmentMode
+from assessment_content_engine.gui.components.dialogs import show_error
+from assessment_content_engine.gui.puzzle_loader import PuzzleLoadThread
 from assessment_content_engine.gui.scoring import AssessmentResult
 from assessment_content_engine.gui.services.puzzle_service import PuzzleService
 from assessment_content_engine.gui.state.session_state import SessionState
@@ -19,7 +21,7 @@ from assessment_content_engine.gui.views.result_view import ResultView
 from assessment_content_engine.gui.views.rules_view import RulesView
 from assessment_content_engine.gui.views.sudoku_view import SudokuView
 from assessment_content_engine.gui.views.word_search_view import WordSearchView
-from assessment_content_engine.puzzle_engine import Game
+from assessment_content_engine.puzzle_engine import Game, Puzzle
 
 
 class MainWindow(QMainWindow):
@@ -44,6 +46,7 @@ class MainWindow(QMainWindow):
         )
         self._stack = QStackedWidget()
         self._fade: QPropertyAnimation | None = None
+        self._loader_thread: PuzzleLoadThread | None = None
 
         self.setWindowTitle("Assessment Content Engine")
         self.setMinimumSize(1100, 720)
@@ -140,9 +143,41 @@ class MainWindow(QMainWindow):
         self._navigate(self._rules)
 
     def show_puzzle(self) -> None:
+        game = self._state.selected_game
+        difficulty = self._state.selected_difficulty
+        if game is None or difficulty is None:
+            self.show_difficulty()
+            return
+        self._state.current_puzzle = None
         self._loading.refresh()
         self._navigate(self._loading)
-        QTimer.singleShot(80, self._open_selected_puzzle)
+        thread = PuzzleLoadThread(
+            self._puzzle_service,
+            game,
+            difficulty,
+            self._state.user_id,
+        )
+        thread.loaded.connect(self._handle_puzzle_loaded)
+        thread.failed.connect(self._handle_puzzle_failed)
+        thread.finished.connect(thread.deleteLater)
+        thread.finished.connect(self._clear_loader)
+        self._loader_thread = thread
+        thread.start()
+
+    def _handle_puzzle_loaded(self, puzzle: object) -> None:
+        if not isinstance(puzzle, Puzzle):
+            self._handle_puzzle_failed("Puzzle loader returned an invalid result.")
+            return
+        self._state.current_puzzle = puzzle
+        self._open_selected_puzzle()
+
+    def _handle_puzzle_failed(self, message: str) -> None:
+        self._state.last_error = message
+        show_error(self, "Puzzle Error", message)
+        self.show_rules()
+
+    def _clear_loader(self) -> None:
+        self._loader_thread = None
 
     def _open_selected_puzzle(self) -> None:
         """Generate and display the selected puzzle after the loading view paints."""

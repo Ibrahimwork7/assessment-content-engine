@@ -65,17 +65,18 @@ class PuzzleView(QWidget):
             return
         self._header.set_title(self._state.selected_game.value.replace("_", " ").title())
         self._status.setText("Loading puzzle...")
-        try:
-            self._state.current_puzzle = self._service.next_puzzle(
-                self._state.selected_game,
-                self._state.selected_difficulty,
-                self._state.user_id,
-            )
-        except EngineError as exc:
-            self._state.last_error = str(exc)
-            self._status.setText("Puzzle could not be loaded.")
-            show_error(self, "Puzzle Error", str(exc))
-            return
+        if self._state.current_puzzle is None:
+            try:
+                self._state.current_puzzle = self._service.next_puzzle(
+                    self._state.selected_game,
+                    self._state.selected_difficulty,
+                    self._state.user_id,
+                )
+            except EngineError as exc:
+                self._state.last_error = str(exc)
+                self._status.setText("Puzzle could not be loaded.")
+                show_error(self, "Puzzle Error", str(exc))
+                return
         self._state.last_error = None
         self._status.setText("Puzzle loaded. Game board arrives in the next GUI phase.")
         self._timer.start()
