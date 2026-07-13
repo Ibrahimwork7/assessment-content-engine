@@ -39,6 +39,12 @@ class ResultView(QWidget):
         layout.addWidget(home)
 
     def refresh(self) -> None:
+        if self._state.last_error is not None and self._state.current_puzzle is not None:
+            self._summary.setText(
+                f"{self._state.last_error}\n"
+                f"Responses saved after {self._state.elapsed_seconds} seconds."
+            )
+            return
         if self._state.completed and self._state.current_puzzle is not None:
             self._summary.setText(
                 f"Completed in {self._state.elapsed_seconds} seconds."

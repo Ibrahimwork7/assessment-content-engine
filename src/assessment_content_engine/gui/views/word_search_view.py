@@ -22,6 +22,12 @@ from PySide6.QtWidgets import (
 from assessment_content_engine.core import EngineError
 from assessment_content_engine.domain import WordSearchPuzzle
 from assessment_content_engine.domain.word_search import WordPlacement
+from assessment_content_engine.gui.assessment import (
+    AssessmentController,
+    AssessmentSnapshot,
+    JsonValue,
+    TerminationReason,
+)
 from assessment_content_engine.gui.components.buttons import GhostButton
 from assessment_content_engine.gui.components.cards import PanelCard
 from assessment_content_engine.gui.components.dialogs import show_error
@@ -64,11 +70,13 @@ class WordSearchView(QWidget):
         *,
         on_back: Callable[[], None],
         on_complete: Callable[[], None],
+        assessment: AssessmentController | None = None,
     ) -> None:
         super().__init__()
         self._state = state
         self._service = service
         self._on_complete = on_complete
+        self._assessment = assessment
         self._grid = WordSearchGrid()
         self._timer = GameTimer()
         self._completed = False
@@ -188,6 +196,11 @@ class WordSearchView(QWidget):
         self._render_word_lists()
         self._status.setText("Click and drag across letters to find the hidden words.")
         self._timer.start()
+        if self._assessment is not None:
+            self._assessment.start_session(
+                self._assessment_snapshot,
+                self._handle_assessment_terminated,
+            )
 
     # --- interaction -------------------------------------------------------
 
@@ -197,14 +210,18 @@ class WordSearchView(QWidget):
         placement = match_placement(cells, self._placements)
         if placement is None:
             self._grid.flash_invalid(cells)
+            self._record_assessment_progress()
             return
         if placement.word in self._found_words:
+            self._record_assessment_progress()
             return  # duplicate word ignored
         self._found_words.add(placement.word)
         self._grid.mark_found(placement_cells(placement))
         self._render_word_lists()
         if len(self._found_words) == len(self._placements):
             self._complete()
+        else:
+            self._record_assessment_progress()
 
     def _complete(self) -> None:
         self._completed = True
@@ -223,7 +240,52 @@ class WordSearchView(QWidget):
             except EngineError as exc:
                 self._state.last_error = str(exc)
                 show_error(self, "Word Search Error", str(exc))
+        if self._assessment is not None:
+            self._assessment.end_session()
         self._on_complete()
+
+    def _handle_assessment_terminated(
+        self,
+        reason: TerminationReason,
+        snapshot: AssessmentSnapshot,
+    ) -> None:
+        self._completed = True
+        self._timer.stop()
+        self._grid.set_paused(True)
+        self._state.elapsed_seconds = snapshot.elapsed_seconds
+        self._state.completed = False
+        self._state.last_error = f"Assessment ended: {reason.value}"
+        self._status.setText(
+            f"Assessment ended and responses were saved ({reason.value})."
+        )
+        self._on_complete()
+
+    def _record_assessment_progress(self) -> None:
+        if self._assessment is not None:
+            self._assessment.record_progress()
+
+    def _assessment_snapshot(self) -> AssessmentSnapshot:
+        puzzle = self._state.current_puzzle
+        difficulty = self._state.selected_difficulty
+        game = self._state.selected_game
+        if puzzle is None or difficulty is None or game is None:
+            raise RuntimeError("Word Search assessment state is incomplete")
+        found_words: list[JsonValue] = []
+        for word in sorted(self._found_words):
+            found_words.append(word)
+        total = len(self._placements)
+        completion_percent = (len(self._found_words) / total) * 100 if total else 0.0
+        return AssessmentSnapshot(
+            user_id=self._state.user_id,
+            game=game,
+            puzzle_id=puzzle.puzzle_id,
+            difficulty=difficulty,
+            elapsed_seconds=self._timer.elapsed_seconds,
+            entered_answers={"found_words": found_words},
+            score=int(completion_percent * 10),
+            completion_percent=completion_percent,
+            mistakes=0,
+        )
 
     # --- word list rendering ----------------------------------------------
 

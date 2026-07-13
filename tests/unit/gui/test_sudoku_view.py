@@ -61,8 +61,6 @@ def _state() -> SessionState:
 
 def _make_view(
     grid: tuple[tuple[int, ...], ...],
-    *,
-    max_focus_violations: int = 3,
 ) -> tuple[SudokuView, _StubService, list[str]]:
     service = _StubService(grid)
     events: list[str] = []
@@ -71,7 +69,6 @@ def _make_view(
         service,
         on_back=lambda: events.append("back"),
         on_return_to_games=lambda: events.append("games"),
-        max_focus_violations=max_focus_violations,
     )
     return view, service, events
 
@@ -155,22 +152,6 @@ def test_completion_records_and_shows_result(qapp: QApplication) -> None:
     assert service.completed_ids == ["sudoku:test"]
     assert view._stack.currentIndex() == _COMPLETED_PAGE
     assert "Score:" in view._result_summary.text()
-
-
-def test_focus_loss_warns_then_ends_assessment(qapp: QApplication) -> None:
-    view, service, _events = _make_view(NEAR_SOLVED, max_focus_violations=2)
-    view.refresh()
-
-    view._record_focus_loss()
-    assert view._focus_loss_count == 1
-    assert "Warning" in view._status.text()
-    assert not view._completed
-
-    view._record_focus_loss()
-    assert view._completed
-    assert view._stack.currentIndex() == _COMPLETED_PAGE
-    assert "Assessment ended" in view._result_summary.text()
-    assert service.completed_ids == []
 
 
 def test_return_to_games_callback(qapp: QApplication) -> None:

@@ -1,6 +1,6 @@
 """Complete Sudoku game screen.
 
-Composes the Sudoku board, timer, assessment focus monitoring, and design-system
+Composes the Sudoku board, timer, assessment controller, and design-system
 components into a playable screen. All puzzle loading and completion recording
 go through ``PuzzleService`` only.
 """
@@ -11,7 +11,6 @@ from collections.abc import Callable
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QApplication,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -22,6 +21,12 @@ from PySide6.QtWidgets import (
 
 from assessment_content_engine.core import EngineError
 from assessment_content_engine.domain import Difficulty, SudokuPuzzle
+from assessment_content_engine.gui.assessment import (
+    AssessmentController,
+    AssessmentSnapshot,
+    JsonValue,
+    TerminationReason,
+)
 from assessment_content_engine.gui.components.buttons import GhostButton, PrimaryButton
 from assessment_content_engine.gui.components.dialogs import show_error
 from assessment_content_engine.gui.components.layout import configure_screen_layout
@@ -32,7 +37,6 @@ from assessment_content_engine.gui.state.session_state import SessionState
 
 _BOARD_PAGE = 0
 _COMPLETED_PAGE = 1
-_DEFAULT_MAX_FOCUS_VIOLATIONS = 3
 _MAX_MISTAKES = 3
 
 
@@ -65,7 +69,7 @@ class SudokuView(QWidget):
         *,
         on_back: Callable[[], None],
         on_return_to_games: Callable[[], None],
-        max_focus_violations: int = _DEFAULT_MAX_FOCUS_VIOLATIONS,
+        assessment: AssessmentController | None = None,
     ) -> None:
         super().__init__()
         self.setObjectName("SudokuScreen")
@@ -77,13 +81,8 @@ class SudokuView(QWidget):
         self._completed = False
         self._notes_enabled = False
         self._mistakes = 0
-        self._focus_loss_count = 0
-        self._max_focus_violations = max_focus_violations
+        self._assessment = assessment
         self._difficulty_buttons: dict[Difficulty, GhostButton] = {}
-
-        application = QApplication.instance()
-        if isinstance(application, QApplication):
-            application.applicationStateChanged.connect(self._handle_application_state)
 
         layout = QVBoxLayout(self)
         configure_screen_layout(layout)
@@ -140,9 +139,6 @@ class SudokuView(QWidget):
         self._timer_label = QLabel("Time")
         self._timer_label.setObjectName("Muted")
         self._timer_label.setAlignment(Qt.AlignmentFlag.AlignRight)
-        self._focus_label = QLabel("Focus warnings: 0")
-        self._focus_label.setObjectName("Muted")
-        self._focus_label.setWordWrap(True)
 
         top_stats = QHBoxLayout()
         top_stats.setSpacing(18)
@@ -167,7 +163,6 @@ class SudokuView(QWidget):
         new_game.setObjectName("SudokuNewGameButton")
         new_game.clicked.connect(self._load_puzzle)
         side_layout.addWidget(new_game)
-        side_layout.addWidget(self._focus_label)
         side_layout.addStretch(1)
 
         page_layout.addWidget(board_column, 65)
@@ -292,7 +287,6 @@ class SudokuView(QWidget):
         self._state.last_error = None
         self._completed = False
         self._mistakes = 0
-        self._focus_loss_count = 0
         self._notes_enabled = False
         self._notes.setChecked(False)
 
@@ -302,6 +296,11 @@ class SudokuView(QWidget):
         self._status.setText("Fill every cell. The timer keeps running during assessment.")
         self._update_counters()
         self._timer.start()
+        if self._assessment is not None:
+            self._assessment.start_session(
+                self._assessment_snapshot,
+                self._handle_assessment_terminated,
+            )
 
     # --- interaction -------------------------------------------------------
 
@@ -325,15 +324,18 @@ class SudokuView(QWidget):
             return
         if self._notes_enabled:
             self._board.toggle_note_on_selected(value)
+            self._record_assessment_progress()
             return
         self._board.set_selected_value(value)
 
     def _undo(self) -> None:
         if not self._board.undo():
             self._status.setText("Nothing to undo.")
+        self._record_assessment_progress()
 
     def _erase(self) -> None:
         self._board.erase_selected()
+        self._record_assessment_progress()
 
     def _toggle_notes(self) -> None:
         self._notes_enabled = self._notes.isChecked()
@@ -343,6 +345,7 @@ class SudokuView(QWidget):
             if self._notes_enabled
             else "Notes off: number buttons enter answers."
         )
+        self._record_assessment_progress()
 
     def _handle_changed(self, conflicts: int) -> None:
         if self._completed:
@@ -352,12 +355,14 @@ class SudokuView(QWidget):
             self._status.setText(f"{conflicts} conflicting cell(s) highlighted.")
         else:
             self._status.setText("No conflicts.")
+        self._record_assessment_progress()
 
     def _handle_mistake(self) -> None:
         if self._completed:
             return
         self._mistakes += 1
         self._update_counters()
+        self._record_assessment_progress()
         if self._mistakes >= _MAX_MISTAKES:
             self._end_for_mistakes()
             return
@@ -365,32 +370,22 @@ class SudokuView(QWidget):
             f"Mistake {self._mistakes}/{_MAX_MISTAKES}. Conflicting entry highlighted."
         )
 
-    def _handle_application_state(self, state: Qt.ApplicationState) -> None:
-        if state is Qt.ApplicationState.ApplicationActive:
-            return
-        self._record_focus_loss()
-
-    def _record_focus_loss(self) -> None:
-        if self._completed or self._state.current_puzzle is None:
-            return
-        self._focus_loss_count += 1
-        self._update_counters()
-        if self._focus_loss_count >= self._max_focus_violations:
-            self._end_for_focus_violations()
-        else:
-            self._status.setText(
-                "Warning: focus left the assessment window. The timer is still running."
-            )
-
-    def _end_for_focus_violations(self) -> None:
+    def _handle_assessment_terminated(
+        self,
+        reason: TerminationReason,
+        snapshot: AssessmentSnapshot,
+    ) -> None:
         self._completed = True
         self._timer.stop()
         self._board.set_paused(True)
-        self._state.elapsed_seconds = self._timer.elapsed_seconds
+        self._state.elapsed_seconds = snapshot.elapsed_seconds
+        self._state.completed = False
+        self._state.last_error = f"Assessment ended: {reason.value}"
         self._result_summary.setText(
-            "Assessment ended due to focus warnings.\n"
-            f"Warnings: {self._focus_loss_count}\n"
-            f"Time: {_format_time(self._state.elapsed_seconds)}"
+            "Assessment ended and responses were saved.\n"
+            f"Reason: {reason.value}\n"
+            f"Time: {_format_time(snapshot.elapsed_seconds)}\n"
+            f"Completion: {snapshot.completion_percent:.0f}%"
         )
         self._stack.setCurrentIndex(_COMPLETED_PAGE)
 
@@ -400,6 +395,8 @@ class SudokuView(QWidget):
         self._board.set_paused(True)
         self._state.elapsed_seconds = self._timer.elapsed_seconds
         self._state.completed = False
+        if self._assessment is not None:
+            self._assessment.end_session()
         self._result_summary.setText(
             "Assessment ended due to mistakes.\n"
             f"Mistakes: {self._mistakes}/{_MAX_MISTAKES}\n"
@@ -421,7 +418,6 @@ class SudokuView(QWidget):
             f"Difficulty: {difficulty.value.title() if difficulty is not None else 'Unknown'}\n"
             f"Time: {_format_time(elapsed)}\n"
             f"Mistakes: {self._mistakes}\n"
-            f"Focus warnings: {self._focus_loss_count}\n"
             f"Score: {_score(difficulty, elapsed, self._mistakes)}"
         )
         self._stack.setCurrentIndex(_COMPLETED_PAGE)
@@ -438,9 +434,47 @@ class SudokuView(QWidget):
         except EngineError as exc:
             self._state.last_error = str(exc)
             show_error(self, "Sudoku Error", str(exc))
+        if self._assessment is not None:
+            self._assessment.end_session()
+
+    def _record_assessment_progress(self) -> None:
+        if self._assessment is not None:
+            self._assessment.record_progress()
+
+    def _assessment_snapshot(self) -> AssessmentSnapshot:
+        puzzle = self._state.current_puzzle
+        difficulty = self._state.selected_difficulty
+        game = self._state.selected_game
+        if puzzle is None or difficulty is None or game is None:
+            raise RuntimeError("Sudoku assessment state is incomplete")
+        grid = self._board.current_grid()
+        grid_payload: list[JsonValue] = []
+        for row in grid:
+            row_payload: list[JsonValue] = []
+            for value in row:
+                row_payload.append(value)
+            grid_payload.append(row_payload)
+        notes_payload: list[JsonValue] = []
+        for notes_row in self._board.notes_grid():
+            notes_row_payload: list[JsonValue] = []
+            for notes in notes_row:
+                note_payload: list[JsonValue] = []
+                for value in notes:
+                    note_payload.append(value)
+                notes_row_payload.append(note_payload)
+            notes_payload.append(notes_row_payload)
+        filled = sum(value != 0 for row in grid for value in row)
+        return AssessmentSnapshot(
+            user_id=self._state.user_id,
+            game=game,
+            puzzle_id=puzzle.puzzle_id,
+            difficulty=difficulty,
+            elapsed_seconds=self._timer.elapsed_seconds,
+            entered_answers={"grid": grid_payload, "notes": notes_payload},
+            score=_score(difficulty, self._timer.elapsed_seconds, self._mistakes),
+            completion_percent=(filled / 81) * 100,
+            mistakes=self._mistakes,
+        )
 
     def _update_counters(self) -> None:
         self._mistake_label.setText(f"Mistakes: {self._mistakes}/{_MAX_MISTAKES}")
-        self._focus_label.setText(
-            f"Focus warnings: {self._focus_loss_count}/{self._max_focus_violations}"
-        )

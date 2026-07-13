@@ -5,6 +5,7 @@ from __future__ import annotations
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation
 from PySide6.QtWidgets import QMainWindow, QStackedWidget, QWidget
 
+from assessment_content_engine.gui.assessment import AssessmentController, AssessmentMode
 from assessment_content_engine.gui.services.puzzle_service import PuzzleService
 from assessment_content_engine.gui.state.session_state import SessionState
 from assessment_content_engine.gui.views.crossword_view import CrosswordView
@@ -26,11 +27,17 @@ class MainWindow(QMainWindow):
         *,
         state: SessionState | None = None,
         puzzle_service: PuzzleService | None = None,
+        assessment_mode: AssessmentMode = AssessmentMode.ASSESSMENT,
     ) -> None:
         super().__init__()
         self._state = state if state is not None else SessionState()
         self._puzzle_service = (
             puzzle_service if puzzle_service is not None else PuzzleService()
+        )
+        self._assessment = AssessmentController(
+            self._state,
+            self._puzzle_service,
+            mode=assessment_mode,
         )
         self._stack = QStackedWidget()
         self._fade: QPropertyAnimation | None = None
@@ -39,6 +46,7 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(1100, 720)
         self.resize(1280, 800)
         self.setCentralWidget(self._stack)
+        self._assessment.install(self)
 
         self._home = HomeView(
             self._state,
@@ -66,18 +74,21 @@ class MainWindow(QMainWindow):
             self._puzzle_service,
             on_back=self.show_difficulty,
             on_return_to_games=self.show_game_selection,
+            assessment=self._assessment,
         )
         self._word_search = WordSearchView(
             self._state,
             self._puzzle_service,
             on_back=self.show_difficulty,
             on_complete=self.show_result,
+            assessment=self._assessment,
         )
         self._crossword = CrosswordView(
             self._state,
             self._puzzle_service,
             on_back=self.show_difficulty,
             on_complete=self.show_result,
+            assessment=self._assessment,
         )
         self._result = ResultView(self._state, on_home=self.show_home)
 

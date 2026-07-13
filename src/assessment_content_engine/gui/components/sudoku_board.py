@@ -104,6 +104,13 @@ class SudokuBoard(QWidget):
             rows[row][col] = cell.value
         return tuple(tuple(row) for row in rows)
 
+    def notes_grid(self) -> tuple[tuple[tuple[int, ...], ...], ...]:
+        """Return all current pencil marks in board coordinates."""
+        return tuple(
+            tuple(tuple(sorted(self._cells[(row, col)].notes())) for col in range(9))
+            for row in range(9)
+        )
+
     def set_selected_value(self, value: int) -> None:
         """Set a value on the selected editable cell."""
         if self._paused or self._selected is None:

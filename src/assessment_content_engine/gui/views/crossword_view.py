@@ -17,6 +17,12 @@ from PySide6.QtWidgets import (
 
 from assessment_content_engine.core import EngineError
 from assessment_content_engine.domain import CrosswordClue, CrosswordPuzzle, Direction
+from assessment_content_engine.gui.assessment import (
+    AssessmentController,
+    AssessmentSnapshot,
+    JsonValue,
+    TerminationReason,
+)
 from assessment_content_engine.gui.components.buttons import GhostButton
 from assessment_content_engine.gui.components.cards import PanelCard
 from assessment_content_engine.gui.components.crossword_board import (
@@ -84,11 +90,13 @@ class CrosswordView(QWidget):
         *,
         on_back: Callable[[], None],
         on_complete: Callable[[], None],
+        assessment: AssessmentController | None = None,
     ) -> None:
         super().__init__()
         self._state = state
         self._service = service
         self._on_complete = on_complete
+        self._assessment = assessment
         self._board = CrosswordBoard()
         self._timer = GameTimer()
         self._completed = False
@@ -220,6 +228,11 @@ class CrosswordView(QWidget):
         self._render_clues(content.clues)
         self._status.setText("Type answers into the grid. Use arrows and Tab to move.")
         self._timer.start()
+        if self._assessment is not None:
+            self._assessment.start_session(
+                self._assessment_snapshot,
+                self._handle_assessment_terminated,
+            )
 
     def _handle_active_clue(self, number: int, direction: str) -> None:
         self._active_key = (number, direction)
@@ -233,6 +246,7 @@ class CrosswordView(QWidget):
             self._status.setText(f"{conflicts} incorrect letter(s) highlighted.")
         else:
             self._status.setText("No conflicts.")
+        self._record_assessment_progress()
 
     def _complete(self) -> None:
         if self._completed:
@@ -254,7 +268,56 @@ class CrosswordView(QWidget):
             except EngineError as exc:
                 self._state.last_error = str(exc)
                 show_error(self, "Crossword Error", str(exc))
+        if self._assessment is not None:
+            self._assessment.end_session()
         self._on_complete()
+
+    def _handle_assessment_terminated(
+        self,
+        reason: TerminationReason,
+        snapshot: AssessmentSnapshot,
+    ) -> None:
+        self._completed = True
+        self._timer.stop()
+        self._board.set_paused(True)
+        self._state.elapsed_seconds = snapshot.elapsed_seconds
+        self._state.completed = False
+        self._state.last_error = f"Assessment ended: {reason.value}"
+        self._status.setText(
+            f"Assessment ended and responses were saved ({reason.value})."
+        )
+        self._on_complete()
+
+    def _record_assessment_progress(self) -> None:
+        if self._assessment is not None:
+            self._assessment.record_progress()
+
+    def _assessment_snapshot(self) -> AssessmentSnapshot:
+        puzzle = self._state.current_puzzle
+        difficulty = self._state.selected_difficulty
+        game = self._state.selected_game
+        if puzzle is None or difficulty is None or game is None:
+            raise RuntimeError("Crossword assessment state is incomplete")
+        values: dict[str, JsonValue] = {}
+        for (row, col), letter in self._board.values().items():
+            if letter:
+                values[f"{row},{col}"] = letter
+        solved_clues: list[JsonValue] = []
+        for number, direction in self._completed_keys:
+            solved_clues.append(f"{number}:{direction}")
+        total = len(self._clue_labels)
+        completion_percent = (len(self._completed_keys) / total) * 100 if total else 0.0
+        return AssessmentSnapshot(
+            user_id=self._state.user_id,
+            game=game,
+            puzzle_id=puzzle.puzzle_id,
+            difficulty=difficulty,
+            elapsed_seconds=self._timer.elapsed_seconds,
+            entered_answers={"letters": values, "solved_clues": solved_clues},
+            score=int(completion_percent * 10),
+            completion_percent=completion_percent,
+            mistakes=len(self._board.conflict_cells()),
+        )
 
     def _render_clues(self, clues: tuple[CrosswordClue, ...]) -> None:
         _clear_layout(self._across_layout)
