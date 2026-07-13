@@ -140,7 +140,7 @@ def test_three_wrong_entries_end_assessment(qapp: QApplication) -> None:
     assert not view._state.completed
     assert view._stack.currentIndex() == _COMPLETED_PAGE
     assert "Assessment ended due to mistakes" in view._result_summary.text()
-    assert service.completed_ids == []
+    assert service.completed_ids == ["sudoku:test"]
 
 
 def test_completion_records_and_shows_result(qapp: QApplication) -> None:
@@ -159,3 +159,15 @@ def test_return_to_games_callback(qapp: QApplication) -> None:
     view.refresh()
     view._on_return_to_games()
     assert events == ["games"]
+
+
+def test_back_finishes_attempt_before_navigation(qapp: QApplication) -> None:
+    view, service, events = _make_view(NEAR_SOLVED)
+    view.refresh()
+
+    view._leave(view._on_back)
+
+    assert view._completed
+    assert not view._state.completed
+    assert service.completed_ids == ["sudoku:test"]
+    assert events == ["back"]

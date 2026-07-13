@@ -28,14 +28,21 @@ from assessment_content_engine.gui.assessment import (
     JsonValue,
     TerminationReason,
 )
-from assessment_content_engine.gui.components.buttons import GhostButton
+from assessment_content_engine.gui.components.buttons import GhostButton, PrimaryButton
 from assessment_content_engine.gui.components.cards import PanelCard
 from assessment_content_engine.gui.components.dialogs import show_error
 from assessment_content_engine.gui.components.layout import ScreenHeader, configure_screen_layout
 from assessment_content_engine.gui.components.timer import GameTimer
 from assessment_content_engine.gui.components.word_search_grid import Cell, WordSearchGrid
+from assessment_content_engine.gui.scoring import (
+    AssessmentResult,
+    ScoreMetrics,
+    build_result,
+    calculate_score,
+)
 from assessment_content_engine.gui.services.puzzle_service import PuzzleService
 from assessment_content_engine.gui.state.session_state import SessionState
+from assessment_content_engine.puzzle_engine import Game
 
 _PLAY_PAGE = 0
 
@@ -69,13 +76,20 @@ class WordSearchView(QWidget):
         service: PuzzleService,
         *,
         on_back: Callable[[], None],
-        on_complete: Callable[[], None],
+        on_complete: Callable[[AssessmentResult], None],
+        on_home: Callable[[], None] | None = None,
+        on_new_game: Callable[[], None] | None = None,
+        on_select_game: Callable[[], None] | None = None,
         assessment: AssessmentController | None = None,
     ) -> None:
         super().__init__()
         self._state = state
         self._service = service
         self._on_complete = on_complete
+        self._on_back = on_back
+        self._on_home = on_home or on_back
+        self._on_new_game = on_new_game or on_back
+        self._on_select_game = on_select_game or on_back
         self._assessment = assessment
         self._grid = WordSearchGrid()
         self._timer = GameTimer()
@@ -88,17 +102,26 @@ class WordSearchView(QWidget):
 
         self._header = ScreenHeader("Word Search", "Loading puzzle...")
 
-        new_button = GhostButton("New Puzzle")
-        new_button.clicked.connect(self._load_puzzle)
+        finish_button = PrimaryButton("Finish Assessment")
+        finish_button.clicked.connect(self._finish_early)
         back_button = GhostButton("Back")
-        back_button.clicked.connect(on_back)
+        back_button.clicked.connect(lambda: self._leave(self._on_back))
+        new_game_button = GhostButton("New Game")
+        new_game_button.clicked.connect(lambda: self._leave(self._on_new_game))
+        games_button = GhostButton("Games")
+        games_button.clicked.connect(lambda: self._leave(self._on_select_game))
+        home_button = GhostButton("Home")
+        home_button.clicked.connect(lambda: self._leave(self._on_home))
 
         controls = QHBoxLayout()
         controls.setSpacing(14)
         controls.addWidget(self._timer)
         controls.addStretch(1)
-        controls.addWidget(new_button)
         controls.addWidget(back_button)
+        controls.addWidget(new_game_button)
+        controls.addWidget(games_button)
+        controls.addWidget(home_button)
+        controls.addWidget(finish_button)
 
         self._play_page = self._build_play_page()
 
@@ -224,10 +247,34 @@ class WordSearchView(QWidget):
             self._record_assessment_progress()
 
     def _complete(self) -> None:
+        self._finish(completed=True, reason="Completed")
+
+    def _finish_early(self) -> None:
+        self._finish(completed=False, reason="Finished early")
+
+    def _leave(self, destination: Callable[[], None]) -> None:
+        self._finish(completed=False, reason="Left game", destination=destination)
+
+    def _finish(
+        self,
+        *,
+        completed: bool,
+        reason: str,
+        destination: Callable[[], None] | None = None,
+    ) -> None:
+        if self._completed:
+            return
         self._completed = True
         self._timer.stop()
+        self._grid.set_paused(True)
         self._state.elapsed_seconds = self._timer.elapsed_seconds
-        self._state.completed = True
+        self._state.completed = completed
+        self._state.last_error = None
+
+        difficulty = self._state.selected_difficulty
+        if difficulty is None:
+            return
+        result = build_result(self._score_metrics(completed=completed), difficulty, reason=reason)
 
         puzzle = self._state.current_puzzle
         if puzzle is not None:
@@ -242,7 +289,10 @@ class WordSearchView(QWidget):
                 show_error(self, "Word Search Error", str(exc))
         if self._assessment is not None:
             self._assessment.end_session()
-        self._on_complete()
+        if destination is not None:
+            destination()
+        else:
+            self._on_complete(result)
 
     def _handle_assessment_terminated(
         self,
@@ -258,7 +308,20 @@ class WordSearchView(QWidget):
         self._status.setText(
             f"Assessment ended and responses were saved ({reason.value})."
         )
-        self._on_complete()
+        difficulty = self._state.selected_difficulty
+        game = self._state.selected_game
+        if difficulty is not None and game is not None:
+            self._on_complete(
+                AssessmentResult(
+                    game=game,
+                    difficulty=difficulty,
+                    score=snapshot.score,
+                    completion_percent=snapshot.completion_percent,
+                    elapsed_seconds=snapshot.elapsed_seconds,
+                    completed=False,
+                    reason=f"Assessment ended: {reason.value}",
+                )
+            )
 
     def _record_assessment_progress(self) -> None:
         if self._assessment is not None:
@@ -273,8 +336,7 @@ class WordSearchView(QWidget):
         found_words: list[JsonValue] = []
         for word in sorted(self._found_words):
             found_words.append(word)
-        total = len(self._placements)
-        completion_percent = (len(self._found_words) / total) * 100 if total else 0.0
+        metrics = self._score_metrics(completed=False)
         return AssessmentSnapshot(
             user_id=self._state.user_id,
             game=game,
@@ -282,9 +344,21 @@ class WordSearchView(QWidget):
             difficulty=difficulty,
             elapsed_seconds=self._timer.elapsed_seconds,
             entered_answers={"found_words": found_words},
-            score=int(completion_percent * 10),
-            completion_percent=completion_percent,
+            score=calculate_score(metrics),
+            completion_percent=metrics.completion_percent,
             mistakes=0,
+        )
+
+    def _score_metrics(self, *, completed: bool) -> ScoreMetrics:
+        total = len(self._placements)
+        completion_percent = (len(self._found_words) / total) * 100 if total else 0.0
+        return ScoreMetrics(
+            game=Game.WORD_SEARCH,
+            correct_items=len(self._found_words),
+            total_items=total,
+            completion_percent=completion_percent,
+            elapsed_seconds=self._timer.elapsed_seconds,
+            completed=completed,
         )
 
     # --- word list rendering ----------------------------------------------

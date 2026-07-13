@@ -30,10 +30,20 @@ from assessment_content_engine.gui.assessment import (
 from assessment_content_engine.gui.components.buttons import GhostButton, PrimaryButton
 from assessment_content_engine.gui.components.dialogs import show_error
 from assessment_content_engine.gui.components.layout import configure_screen_layout
-from assessment_content_engine.gui.components.sudoku_board import SudokuBoard
+from assessment_content_engine.gui.components.sudoku_board import (
+    SudokuBoard,
+    find_conflicts,
+    is_complete_and_valid,
+)
 from assessment_content_engine.gui.components.timer import GameTimer
+from assessment_content_engine.gui.scoring import (
+    ScoreMetrics,
+    build_result,
+    calculate_score,
+)
 from assessment_content_engine.gui.services.puzzle_service import PuzzleService
 from assessment_content_engine.gui.state.session_state import SessionState
+from assessment_content_engine.puzzle_engine import Game
 
 _BOARD_PAGE = 0
 _COMPLETED_PAGE = 1
@@ -43,20 +53,6 @@ _MAX_MISTAKES = 3
 def _format_time(seconds: int) -> str:
     minutes, secs = divmod(seconds, 60)
     return f"{minutes:02d}:{secs:02d}"
-
-
-def _score(difficulty: Difficulty | None, elapsed_seconds: int, mistakes: int) -> int:
-    """Return a simple GUI-only score for the result presentation."""
-    difficulty_bonus = {
-        Difficulty.EASY: 100,
-        Difficulty.MEDIUM: 200,
-        Difficulty.HARD: 300,
-        Difficulty.EXPERT: 400,
-        None: 100,
-    }[difficulty]
-    time_penalty = elapsed_seconds // 5
-    mistake_penalty = mistakes * 25
-    return max(0, difficulty_bonus + 1000 - time_penalty - mistake_penalty)
 
 
 class SudokuView(QWidget):
@@ -69,6 +65,8 @@ class SudokuView(QWidget):
         *,
         on_back: Callable[[], None],
         on_return_to_games: Callable[[], None],
+        on_home: Callable[[], None] | None = None,
+        on_new_game: Callable[[], None] | None = None,
         assessment: AssessmentController | None = None,
     ) -> None:
         super().__init__()
@@ -76,6 +74,9 @@ class SudokuView(QWidget):
         self._state = state
         self._service = service
         self._on_return_to_games = on_return_to_games
+        self._on_back = on_back
+        self._on_home = on_home or on_back
+        self._on_new_game = on_new_game or on_back
         self._board = SudokuBoard()
         self._timer = GameTimer()
         self._completed = False
@@ -157,12 +158,24 @@ class SudokuView(QWidget):
         top_stats.addLayout(time_box)
 
         side_layout.addLayout(top_stats)
-        side_layout.addLayout(self._utility_controls(on_back))
+        side_layout.addLayout(self._utility_controls())
         side_layout.addLayout(self._number_keypad())
-        new_game = PrimaryButton("New Game")
-        new_game.setObjectName("SudokuNewGameButton")
-        new_game.clicked.connect(self._load_puzzle)
-        side_layout.addWidget(new_game)
+        finish = PrimaryButton("Finish Assessment")
+        finish.setObjectName("SudokuNewGameButton")
+        finish.clicked.connect(self._finish_early)
+        side_layout.addWidget(finish)
+        navigation = QHBoxLayout()
+        navigation.setSpacing(8)
+        new_game = GhostButton("New Game")
+        new_game.clicked.connect(lambda: self._leave(self._on_new_game))
+        games = GhostButton("Games")
+        games.clicked.connect(lambda: self._leave(self._on_return_to_games))
+        home = GhostButton("Home")
+        home.clicked.connect(lambda: self._leave(self._on_home))
+        navigation.addWidget(new_game)
+        navigation.addWidget(games)
+        navigation.addWidget(home)
+        side_layout.addLayout(navigation)
         side_layout.addStretch(1)
 
         page_layout.addWidget(board_column, 65)
@@ -184,7 +197,7 @@ class SudokuView(QWidget):
         self._result_summary.setWordWrap(True)
 
         play_again = PrimaryButton("New Game")
-        play_again.clicked.connect(self._load_puzzle)
+        play_again.clicked.connect(self._on_new_game)
         return_to_games = GhostButton("Return to Games")
         return_to_games.clicked.connect(self._on_return_to_games)
 
@@ -222,7 +235,7 @@ class SudokuView(QWidget):
         layout.addStretch(1)
         return bar
 
-    def _utility_controls(self, on_back: Callable[[], None]) -> QGridLayout:
+    def _utility_controls(self) -> QGridLayout:
         controls = QGridLayout()
         controls.setSpacing(14)
 
@@ -237,7 +250,7 @@ class SudokuView(QWidget):
         self._notes.setCheckable(True)
         self._notes.clicked.connect(self._toggle_notes)
         back = GhostButton("Back")
-        back.clicked.connect(on_back)
+        back.clicked.connect(lambda: self._leave(self._on_back))
 
         controls.addWidget(undo, 0, 0)
         controls.addWidget(eraser, 0, 1)
@@ -305,8 +318,13 @@ class SudokuView(QWidget):
     # --- interaction -------------------------------------------------------
 
     def _change_difficulty(self, difficulty: Difficulty) -> None:
+        if difficulty is self._state.selected_difficulty:
+            return
+        self._leave(lambda: self._continue_with_difficulty(difficulty))
+
+    def _continue_with_difficulty(self, difficulty: Difficulty) -> None:
         self._state.selected_difficulty = difficulty
-        self._load_puzzle()
+        self._on_new_game()
 
     def _sync_difficulty_selector(self) -> None:
         self._refresh_difficulty_buttons()
@@ -385,57 +403,76 @@ class SudokuView(QWidget):
             "Assessment ended and responses were saved.\n"
             f"Reason: {reason.value}\n"
             f"Time: {_format_time(snapshot.elapsed_seconds)}\n"
-            f"Completion: {snapshot.completion_percent:.0f}%"
+            f"Completion: {snapshot.completion_percent:.0f}%\n"
+            f"Score: {snapshot.score} / 10"
         )
         self._stack.setCurrentIndex(_COMPLETED_PAGE)
 
     def _end_for_mistakes(self) -> None:
-        self._completed = True
-        self._timer.stop()
-        self._board.set_paused(True)
-        self._state.elapsed_seconds = self._timer.elapsed_seconds
-        self._state.completed = False
-        if self._assessment is not None:
-            self._assessment.end_session()
-        self._result_summary.setText(
-            "Assessment ended due to mistakes.\n"
-            f"Mistakes: {self._mistakes}/{_MAX_MISTAKES}\n"
-            f"Time: {_format_time(self._state.elapsed_seconds)}"
+        self._finish_assessment(
+            completed=False,
+            reason="Assessment ended due to mistakes",
         )
-        self._stack.setCurrentIndex(_COMPLETED_PAGE)
 
     def _handle_completed(self) -> None:
+        self._finish_assessment(completed=True, reason="Completed")
+
+    def _finish_early(self) -> None:
+        self._finish_assessment(completed=False, reason="Finished early")
+
+    def _leave(self, destination: Callable[[], None]) -> None:
+        self._finish_assessment(
+            completed=False,
+            reason="Left game",
+            destination=destination,
+        )
+
+    def _finish_assessment(
+        self,
+        *,
+        completed: bool,
+        reason: str,
+        destination: Callable[[], None] | None = None,
+    ) -> None:
         if self._completed:
             return
         self._completed = True
         self._timer.stop()
+        self._board.set_paused(True)
         self._state.elapsed_seconds = self._timer.elapsed_seconds
-        self._state.completed = True
+        self._state.completed = completed
+        self._state.last_error = None
 
         difficulty = self._state.selected_difficulty
+        if difficulty is None:
+            return
         elapsed = self._state.elapsed_seconds
+        result = build_result(self._score_metrics(completed=completed), difficulty, reason=reason)
         self._result_summary.setText(
-            f"Difficulty: {difficulty.value.title() if difficulty is not None else 'Unknown'}\n"
+            f"{reason}\n"
+            f"Difficulty: {difficulty.value.title()}\n"
             f"Time: {_format_time(elapsed)}\n"
             f"Mistakes: {self._mistakes}\n"
-            f"Score: {_score(difficulty, elapsed, self._mistakes)}"
+            f"Completion: {result.completion_percent:.0f}%\n"
+            f"Score: {result.score} / 10"
         )
         self._stack.setCurrentIndex(_COMPLETED_PAGE)
 
         puzzle = self._state.current_puzzle
-        if puzzle is None:
-            return
-        try:
-            self._service.complete(
-                self._state.user_id,
-                puzzle.puzzle_id,
-                elapsed_seconds=elapsed,
-            )
-        except EngineError as exc:
-            self._state.last_error = str(exc)
-            show_error(self, "Sudoku Error", str(exc))
+        if puzzle is not None:
+            try:
+                self._service.complete(
+                    self._state.user_id,
+                    puzzle.puzzle_id,
+                    elapsed_seconds=elapsed,
+                )
+            except EngineError as exc:
+                self._state.last_error = str(exc)
+                show_error(self, "Sudoku Error", str(exc))
         if self._assessment is not None:
             self._assessment.end_session()
+        if destination is not None:
+            destination()
 
     def _record_assessment_progress(self) -> None:
         if self._assessment is not None:
@@ -463,7 +500,7 @@ class SudokuView(QWidget):
                     note_payload.append(value)
                 notes_row_payload.append(note_payload)
             notes_payload.append(notes_row_payload)
-        filled = sum(value != 0 for row in grid for value in row)
+        metrics = self._score_metrics(completed=is_complete_and_valid(grid))
         return AssessmentSnapshot(
             user_id=self._state.user_id,
             game=game,
@@ -471,9 +508,39 @@ class SudokuView(QWidget):
             difficulty=difficulty,
             elapsed_seconds=self._timer.elapsed_seconds,
             entered_answers={"grid": grid_payload, "notes": notes_payload},
-            score=_score(difficulty, self._timer.elapsed_seconds, self._mistakes),
-            completion_percent=(filled / 81) * 100,
+            score=calculate_score(metrics),
+            completion_percent=metrics.completion_percent,
             mistakes=self._mistakes,
+        )
+
+    def _score_metrics(self, *, completed: bool) -> ScoreMetrics:
+        puzzle = self._state.current_puzzle
+        if puzzle is None or not isinstance(puzzle.content, SudokuPuzzle):
+            raise RuntimeError("Sudoku scoring requires a loaded puzzle")
+        initial = puzzle.content.grid
+        current = self._board.current_grid()
+        conflicts = find_conflicts(current)
+        editable = [
+            (row, col)
+            for row in range(9)
+            for col in range(9)
+            if initial[row][col] == 0
+        ]
+        filled = sum(current[row][col] != 0 for row, col in editable)
+        correct = sum(
+            current[row][col] != 0 and (row, col) not in conflicts
+            for row, col in editable
+        )
+        total = len(editable)
+        completion_percent = (filled / total) * 100 if total else 100.0
+        return ScoreMetrics(
+            game=Game.SUDOKU,
+            correct_items=correct,
+            total_items=total,
+            completion_percent=completion_percent,
+            elapsed_seconds=self._timer.elapsed_seconds,
+            mistakes=self._mistakes,
+            completed=completed,
         )
 
     def _update_counters(self) -> None:

@@ -6,6 +6,7 @@ from PySide6.QtCore import QEasingCurve, QPropertyAnimation
 from PySide6.QtWidgets import QMainWindow, QStackedWidget, QWidget
 
 from assessment_content_engine.gui.assessment import AssessmentController, AssessmentMode
+from assessment_content_engine.gui.scoring import AssessmentResult
 from assessment_content_engine.gui.services.puzzle_service import PuzzleService
 from assessment_content_engine.gui.state.session_state import SessionState
 from assessment_content_engine.gui.views.crossword_view import CrosswordView
@@ -14,6 +15,7 @@ from assessment_content_engine.gui.views.game_selection_view import GameSelectio
 from assessment_content_engine.gui.views.home_view import HomeView
 from assessment_content_engine.gui.views.puzzle_view import PuzzleView
 from assessment_content_engine.gui.views.result_view import ResultView
+from assessment_content_engine.gui.views.rules_view import RulesView
 from assessment_content_engine.gui.views.sudoku_view import SudokuView
 from assessment_content_engine.gui.views.word_search_view import WordSearchView
 from assessment_content_engine.puzzle_engine import Game
@@ -61,7 +63,12 @@ class MainWindow(QMainWindow):
         self._difficulty = DifficultyView(
             self._state,
             on_back=self.show_game_selection,
-            on_continue=self.show_puzzle,
+            on_continue=self.show_rules,
+        )
+        self._rules = RulesView(
+            self._state,
+            on_back=self.show_difficulty,
+            on_start=self.show_puzzle,
         )
         self._puzzle = PuzzleView(
             self._state,
@@ -74,6 +81,8 @@ class MainWindow(QMainWindow):
             self._puzzle_service,
             on_back=self.show_difficulty,
             on_return_to_games=self.show_game_selection,
+            on_home=self.show_home,
+            on_new_game=self.show_rules,
             assessment=self._assessment,
         )
         self._word_search = WordSearchView(
@@ -81,6 +90,9 @@ class MainWindow(QMainWindow):
             self._puzzle_service,
             on_back=self.show_difficulty,
             on_complete=self.show_result,
+            on_home=self.show_home,
+            on_new_game=self.show_rules,
+            on_select_game=self.show_game_selection,
             assessment=self._assessment,
         )
         self._crossword = CrosswordView(
@@ -88,6 +100,9 @@ class MainWindow(QMainWindow):
             self._puzzle_service,
             on_back=self.show_difficulty,
             on_complete=self.show_result,
+            on_home=self.show_home,
+            on_new_game=self.show_rules,
+            on_select_game=self.show_game_selection,
             assessment=self._assessment,
         )
         self._result = ResultView(self._state, on_home=self.show_home)
@@ -96,6 +111,7 @@ class MainWindow(QMainWindow):
             self._home,
             self._game_selection,
             self._difficulty,
+            self._rules,
             self._puzzle,
             self._sudoku,
             self._word_search,
@@ -123,6 +139,10 @@ class MainWindow(QMainWindow):
         self._difficulty.refresh()
         self._navigate(self._difficulty)
 
+    def show_rules(self) -> None:
+        self._rules.refresh()
+        self._navigate(self._rules)
+
     def show_puzzle(self) -> None:
         # Each implemented game has a dedicated screen; others use the generic view.
         if self._state.selected_game is Game.SUDOKU:
@@ -138,7 +158,9 @@ class MainWindow(QMainWindow):
             self._puzzle.refresh()
             self._navigate(self._puzzle)
 
-    def show_result(self) -> None:
+    def show_result(self, result: AssessmentResult | None = None) -> None:
+        if result is not None:
+            self._result.set_result(result)
         self._result.refresh()
         self._navigate(self._result)
 

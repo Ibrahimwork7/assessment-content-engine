@@ -21,6 +21,62 @@ from assessment_content_engine.registry import RegistryEntry
 
 MIN_ANSWER_LENGTH = 3
 
+_FAMILIAR_CLUES = {
+    "PLAY": "Take part in a game or activity",
+    "FALL": "Season between summer and winter",
+    "DRAW": "Make a picture with a pencil",
+    "GIVE": "Hand something to another person",
+    "CALL": "Contact someone by phone",
+    "MAKE": "Create or produce something",
+    "TURN": "Change direction",
+    "BEAT": "A regular rhythm in music",
+    "HEAD": "Part of the body above the neck",
+    "OPEN": "Not closed",
+    "DROP": "Let something fall",
+    "LINE": "A long narrow mark",
+    "PASS": "Throw a ball to another player",
+    "WELL": "A deep hole that provides water",
+    "LIFT": "Raise something upward",
+    "BLOW": "Move air from the mouth",
+    "DEAD": "No longer alive",
+    "BASE": "The bottom supporting part",
+    "BACK": "The rear part of the body",
+    "DOWN": "Toward a lower place",
+    "GOOD": "Of high quality",
+    "HARD": "Not soft or easy to bend",
+    "LEAD": "Guide a person or group",
+    "PULL": "Move something toward you",
+    "ROLL": "Move by turning over and over",
+    "WASH": "Clean with water",
+    "WORK": "A job or task",
+    "FLAT": "Level and even",
+    "HANG": "Suspend from above",
+    "HOLD": "Keep in your hand",
+    "DEEP": "Extending far below the surface",
+    "COLD": "Having a low temperature",
+    "SNAP": "Break suddenly with a sharp sound",
+    "CHARGE": "The price asked for something",
+    "ACTIVE": "Busy and energetic",
+    "DOUBLE": "Twice as much",
+    "CENTER": "The middle point",
+    "REDUCE": "Make smaller or less",
+    "SETTLE": "Resolve a disagreement",
+    "SQUARE": "A shape with four equal sides",
+    "STRIKE": "Hit with force",
+    "STROKE": "A single movement of a pen or brush",
+    "ANSWER": "A reply to a question",
+    "BROKEN": "Damaged and no longer working",
+    "CHANGE": "Make or become different",
+    "CORNER": "Where two lines or walls meet",
+    "DIRECT": "Guide toward a destination",
+    "FREEZE": "Turn from liquid into ice",
+    "ATTACK": "Act aggressively against a target",
+    "RETURN": "Come or go back",
+    "FOLLOW": "Come after or move behind",
+    "REPORT": "A written or spoken account",
+    "REVIEW": "Examine something again",
+}
+
 # A placed answer: its text, clue, start cell, and direction.
 Placement = tuple[str, str, int, int, Direction]
 
@@ -118,14 +174,53 @@ def _number_clues(placements: list[Placement]) -> tuple[CrosswordClue, ...]:
     return tuple(clues)
 
 
+def rank_crossword_candidates(
+    candidates: list[tuple[str, str]], config: CrosswordConfig
+) -> list[tuple[str, str]]:
+    """Rank candidates for the vocabulary and density implied by a grid size."""
+    eligible = [(answer, clue) for answer, clue in candidates if len(answer) <= config.grid_size]
+    letter_frequency: dict[str, int] = {}
+    for answer, _clue in eligible:
+        for letter in set(answer):
+            letter_frequency[letter] = letter_frequency.get(letter, 0) + 1
+
+    def rank(item: tuple[int, tuple[str, str]]) -> tuple[int, ...]:
+        source_index, (answer, clue) = item
+        distinct_letters = set(answer)
+        overlap = sum(letter_frequency.get(letter, 0) - 1 for letter in distinct_letters)
+        overlap_density = overlap * 100 // max(len(distinct_letters), 1)
+        clue_words = len(clue.split())
+        length = len(answer)
+        if config.grid_size <= 9:
+            return (abs(length - 4), source_index, -overlap_density, clue_words, len(clue))
+        if config.grid_size <= 11:
+            return (abs(length - 6), source_index, -overlap_density, clue_words)
+        if config.grid_size <= 13:
+            return (abs(length - 8), source_index, -overlap_density, -clue_words)
+        return (-length, source_index, -clue_words, -overlap_density)
+
+    ranked = sorted(enumerate(eligible), key=rank)
+    return [candidate for _index, candidate in ranked]
+
+
 def build_crossword(
     candidates: list[tuple[str, str]], config: CrosswordConfig, *, seed: int = 0
 ) -> CrosswordPuzzle:
     """Interlock candidate (answer, clue) pairs into a crossword via backtracking."""
     rng = random.Random(seed)  # noqa: S311  # puzzle layout, not a cryptographic use
-    pool = [(a, c) for a, c in candidates if len(a) <= config.grid_size]
+    profile_pool_size = (
+        40
+        if config.grid_size <= 9
+        else 80
+        if config.grid_size <= 11
+        else 120
+        if config.grid_size <= 13
+        else 150
+    )
+    pool = rank_crossword_candidates(candidates, config)[
+        : min(config.pool_size, profile_pool_size)
+    ]
     rng.shuffle(pool)
-    pool = pool[: config.pool_size]
 
     occupied: dict[tuple[int, int], str] = {}
     clue_of = dict(pool)
@@ -169,15 +264,14 @@ def load_crossword_candidates(
     answers_entry: RegistryEntry, clues_entry: RegistryEntry, max_length: int
 ) -> list[tuple[str, str]]:
     """Join one clue to each answer that appears in both datasets and fits."""
-    clue_of: dict[str, str] = {}
+    clues_of: dict[str, list[str]] = {}
     clues_csv = clues_entry.version_dir / f"{clues_entry.name}.csv"
     with clues_csv.open(newline="", encoding="utf-8") as handle:
         for row in csv.DictReader(handle):
             answer = row["answer"]
-            if answer not in clue_of:  # keep the first clue per answer
-                clue_of[answer] = row["clue"]
+            clues_of.setdefault(answer, []).append(row["clue"])
 
-    candidates: list[tuple[str, str]] = []
+    ranked_candidates: list[tuple[int, int, str, str]] = []
     seen: set[str] = set()
     answers_csv = answers_entry.version_dir / f"{answers_entry.name}.csv"
     with answers_csv.open(newline="", encoding="utf-8") as handle:
@@ -185,9 +279,38 @@ def load_crossword_candidates(
             answer = row["answer"]
             if (
                 MIN_ANSWER_LENGTH <= len(answer) <= max_length
-                and answer in clue_of
+                and answer in clues_of
                 and answer not in seen
             ):
                 seen.add(answer)
-                candidates.append((answer, clue_of[answer]))
-    return candidates
+                clues = clues_of[answer]
+                target_words = 6 if max_length <= 9 else 8 if max_length <= 11 else 10
+                clue = _FAMILIAR_CLUES.get(answer)
+                if clue is None:
+                    clue = min(
+                        clues,
+                        key=lambda value: _clue_readability(value, target_words),
+                    )
+                ranked_candidates.append(
+                    (int(row.get("score", 0)), len(clues), answer, clue)
+                )
+
+    if max_length <= 11:
+        ranked_candidates.sort(
+            key=lambda item: (-item[1], -item[0], len(item[2]), item[2])
+        )
+    else:
+        ranked_candidates.sort(
+            key=lambda item: (-item[1], -item[0], -len(item[2]), item[2])
+        )
+    return [
+        (answer, clue)
+        for _score, _sense_count, answer, clue in ranked_candidates
+    ]
+
+
+def _clue_readability(clue: str, target_words: int) -> tuple[int, int, int, int]:
+    words = [word.strip(".,;:!?()[]'\"") for word in clue.split()]
+    long_words = sum(len(word) >= 10 for word in words)
+    awkward_markers = sum(marker in clue for marker in ("`", "_", "(", ")"))
+    return (long_words, abs(len(words) - target_words), awkward_markers, len(clue))

@@ -50,7 +50,7 @@ def _make_view() -> tuple[CrosswordView, _StubService, list[str]]:
         state,
         service,
         on_back=lambda: events.append("back"),
-        on_complete=lambda: events.append("complete"),
+        on_complete=lambda _result: events.append("complete"),
     )
     return view, service, events
 
@@ -111,3 +111,15 @@ def test_view_has_no_pause_control(qapp: QApplication) -> None:
     view, _service, _events = _make_view()
     view.refresh()
     assert not hasattr(view, "_pause_button")
+
+
+def test_back_finishes_attempt_before_navigation(qapp: QApplication) -> None:
+    view, service, events = _make_view()
+    view.refresh()
+
+    view._leave(view._on_back)
+
+    assert view._completed
+    assert not view._state.completed
+    assert service.completed_ids == ["crossword:test"]
+    assert events == ["back"]

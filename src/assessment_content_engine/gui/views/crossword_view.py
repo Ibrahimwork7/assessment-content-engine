@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import (
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QScrollArea,
@@ -23,7 +24,7 @@ from assessment_content_engine.gui.assessment import (
     JsonValue,
     TerminationReason,
 )
-from assessment_content_engine.gui.components.buttons import GhostButton
+from assessment_content_engine.gui.components.buttons import GhostButton, PrimaryButton
 from assessment_content_engine.gui.components.cards import PanelCard
 from assessment_content_engine.gui.components.crossword_board import (
     ClueKey,
@@ -33,8 +34,15 @@ from assessment_content_engine.gui.components.crossword_board import (
 from assessment_content_engine.gui.components.dialogs import show_error
 from assessment_content_engine.gui.components.layout import ScreenHeader, configure_screen_layout
 from assessment_content_engine.gui.components.timer import GameTimer
+from assessment_content_engine.gui.scoring import (
+    AssessmentResult,
+    ScoreMetrics,
+    build_result,
+    calculate_score,
+)
 from assessment_content_engine.gui.services.puzzle_service import PuzzleService
 from assessment_content_engine.gui.state.session_state import SessionState
+from assessment_content_engine.puzzle_engine import Game
 
 _PLAY_PAGE = 0
 
@@ -89,13 +97,20 @@ class CrosswordView(QWidget):
         service: PuzzleService,
         *,
         on_back: Callable[[], None],
-        on_complete: Callable[[], None],
+        on_complete: Callable[[AssessmentResult], None],
+        on_home: Callable[[], None] | None = None,
+        on_new_game: Callable[[], None] | None = None,
+        on_select_game: Callable[[], None] | None = None,
         assessment: AssessmentController | None = None,
     ) -> None:
         super().__init__()
         self._state = state
         self._service = service
         self._on_complete = on_complete
+        self._on_back = on_back
+        self._on_home = on_home or on_back
+        self._on_new_game = on_new_game or on_back
+        self._on_select_game = on_select_game or on_back
         self._assessment = assessment
         self._board = CrosswordBoard()
         self._timer = GameTimer()
@@ -106,6 +121,8 @@ class CrosswordView(QWidget):
 
         layout = QVBoxLayout(self)
         configure_screen_layout(layout)
+        layout.setContentsMargins(36, 26, 36, 28)
+        layout.setSpacing(16)
 
         self._header = ScreenHeader("Crossword", "Loading puzzle...")
         self._status = QLabel("")
@@ -132,27 +149,47 @@ class CrosswordView(QWidget):
 
         board_panel = PanelCard()
         board_layout = QVBoxLayout(board_panel)
-        board_layout.setContentsMargins(28, 28, 28, 28)
-        board_layout.addWidget(self._board, alignment=Qt.AlignmentFlag.AlignCenter)
+        board_layout.setContentsMargins(20, 20, 20, 20)
+        board_scroll = QScrollArea()
+        board_scroll.setObjectName("CrosswordBoardViewport")
+        board_scroll.setWidget(self._board)
+        board_scroll.setWidgetResizable(False)
+        board_scroll.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        board_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        board_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        board_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        board_layout.addWidget(board_scroll)
 
         clues_panel = PanelCard()
-        clues_panel.setMinimumWidth(340)
-        clues_panel.setMaximumWidth(420)
+        clues_panel.setMinimumWidth(360)
+        clues_panel.setMaximumWidth(430)
         clues_layout = QVBoxLayout(clues_panel)
         clues_layout.setContentsMargins(22, 22, 14, 22)
         clues_layout.setSpacing(14)
 
         # Controls sit cleanly above the clue list.
-        new_button = GhostButton("New Puzzle")
-        new_button.clicked.connect(self._load_puzzle)
+        finish_button = PrimaryButton("Finish Assessment")
+        finish_button.clicked.connect(self._finish_early)
         back_button = GhostButton("Back")
-        back_button.clicked.connect(on_back)
+        back_button.clicked.connect(lambda: self._leave(self._on_back))
+        new_game_button = GhostButton("New Game")
+        new_game_button.clicked.connect(lambda: self._leave(self._on_new_game))
+        games_button = GhostButton("Games")
+        games_button.clicked.connect(lambda: self._leave(self._on_select_game))
+        home_button = GhostButton("Home")
+        home_button.clicked.connect(lambda: self._leave(self._on_home))
         controls = QHBoxLayout()
         controls.setSpacing(12)
         controls.addWidget(self._timer)
         controls.addStretch(1)
-        controls.addWidget(new_button)
-        controls.addWidget(back_button)
+        controls.addWidget(finish_button)
+        navigation = QGridLayout()
+        navigation.setHorizontalSpacing(8)
+        navigation.setVerticalSpacing(8)
+        navigation.addWidget(back_button, 0, 0)
+        navigation.addWidget(new_game_button, 0, 1)
+        navigation.addWidget(games_button, 1, 0)
+        navigation.addWidget(home_button, 1, 1)
 
         self._progress = QLabel("")
         self._progress.setObjectName("SectionTitle")
@@ -173,6 +210,7 @@ class CrosswordView(QWidget):
         self._down_layout.setSpacing(4)
         container_layout.addWidget(across_title)
         container_layout.addLayout(self._across_layout)
+        container_layout.addSpacing(18)
         container_layout.addWidget(down_title)
         container_layout.addLayout(self._down_layout)
         container_layout.addStretch(1)
@@ -185,6 +223,7 @@ class CrosswordView(QWidget):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
 
         clues_layout.addLayout(controls)
+        clues_layout.addLayout(navigation)
         clues_layout.addWidget(self._progress)
         clues_layout.addWidget(scroll, 1)
 
@@ -249,13 +288,34 @@ class CrosswordView(QWidget):
         self._record_assessment_progress()
 
     def _complete(self) -> None:
+        self._finish(completed=True, reason="Completed")
+
+    def _finish_early(self) -> None:
+        self._finish(completed=False, reason="Finished early")
+
+    def _leave(self, destination: Callable[[], None]) -> None:
+        self._finish(completed=False, reason="Left game", destination=destination)
+
+    def _finish(
+        self,
+        *,
+        completed: bool,
+        reason: str,
+        destination: Callable[[], None] | None = None,
+    ) -> None:
         if self._completed:
             return
         self._completed = True
         self._timer.stop()
         self._board.set_paused(True)
         self._state.elapsed_seconds = self._timer.elapsed_seconds
-        self._state.completed = True
+        self._state.completed = completed
+        self._state.last_error = None
+
+        difficulty = self._state.selected_difficulty
+        if difficulty is None:
+            return
+        result = build_result(self._score_metrics(completed=completed), difficulty, reason=reason)
 
         puzzle = self._state.current_puzzle
         if puzzle is not None:
@@ -270,7 +330,10 @@ class CrosswordView(QWidget):
                 show_error(self, "Crossword Error", str(exc))
         if self._assessment is not None:
             self._assessment.end_session()
-        self._on_complete()
+        if destination is not None:
+            destination()
+        else:
+            self._on_complete(result)
 
     def _handle_assessment_terminated(
         self,
@@ -286,7 +349,20 @@ class CrosswordView(QWidget):
         self._status.setText(
             f"Assessment ended and responses were saved ({reason.value})."
         )
-        self._on_complete()
+        difficulty = self._state.selected_difficulty
+        game = self._state.selected_game
+        if difficulty is not None and game is not None:
+            self._on_complete(
+                AssessmentResult(
+                    game=game,
+                    difficulty=difficulty,
+                    score=snapshot.score,
+                    completion_percent=snapshot.completion_percent,
+                    elapsed_seconds=snapshot.elapsed_seconds,
+                    completed=False,
+                    reason=f"Assessment ended: {reason.value}",
+                )
+            )
 
     def _record_assessment_progress(self) -> None:
         if self._assessment is not None:
@@ -305,8 +381,7 @@ class CrosswordView(QWidget):
         solved_clues: list[JsonValue] = []
         for number, direction in self._completed_keys:
             solved_clues.append(f"{number}:{direction}")
-        total = len(self._clue_labels)
-        completion_percent = (len(self._completed_keys) / total) * 100 if total else 0.0
+        metrics = self._score_metrics(completed=False)
         return AssessmentSnapshot(
             user_id=self._state.user_id,
             game=game,
@@ -314,9 +389,26 @@ class CrosswordView(QWidget):
             difficulty=difficulty,
             elapsed_seconds=self._timer.elapsed_seconds,
             entered_answers={"letters": values, "solved_clues": solved_clues},
-            score=int(completion_percent * 10),
-            completion_percent=completion_percent,
+            score=calculate_score(metrics),
+            completion_percent=metrics.completion_percent,
             mistakes=len(self._board.conflict_cells()),
+        )
+
+    def _score_metrics(self, *, completed: bool) -> ScoreMetrics:
+        total_clues = len(self._clue_labels)
+        completion_percent = (
+            (len(self._completed_keys) / total_clues) * 100 if total_clues else 0.0
+        )
+        return ScoreMetrics(
+            game=Game.CROSSWORD,
+            correct_items=len(self._completed_keys),
+            total_items=total_clues,
+            secondary_correct_items=self._board.correct_letter_count(),
+            secondary_total_items=self._board.playable_cell_count(),
+            completion_percent=completion_percent,
+            elapsed_seconds=self._timer.elapsed_seconds,
+            mistakes=len(self._board.conflict_cells()),
+            completed=completed,
         )
 
     def _render_clues(self, clues: tuple[CrosswordClue, ...]) -> None:

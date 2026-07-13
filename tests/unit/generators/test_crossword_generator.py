@@ -8,6 +8,7 @@ from assessment_content_engine.generators.crossword import (
     CrosswordConfig,
     _can_place,
     build_crossword,
+    rank_crossword_candidates,
 )
 
 # Interlocking answers that share letters, each with a clue.
@@ -65,3 +66,20 @@ def test_generation_is_deterministic_for_a_seed() -> None:
     first = build_crossword(CANDIDATES, config, seed=3)
     second = build_crossword(CANDIDATES, config, seed=3)
     assert first.clues == second.clues
+
+
+def test_candidate_ranking_scales_vocabulary_with_grid_size() -> None:
+    candidates = [
+        ("CAT", "Common pet"),
+        ("PLANET", "World orbiting a star"),
+        ("ELEPHANT", "Large land mammal with a trunk"),
+        ("LEXICOGRAPHICAL", "Relating to dictionary compilation practices"),
+    ]
+
+    easy = rank_crossword_candidates(candidates, CrosswordConfig(grid_size=9))
+    medium = rank_crossword_candidates(candidates, CrosswordConfig(grid_size=11))
+    expert = rank_crossword_candidates(candidates, CrosswordConfig(grid_size=15))
+
+    assert easy[0][0] == "CAT"
+    assert medium[0][0] == "PLANET"
+    assert expert[0][0] == "LEXICOGRAPHICAL"

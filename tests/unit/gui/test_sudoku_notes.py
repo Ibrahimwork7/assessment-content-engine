@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from assessment_content_engine.gui.components.sudoku_board import SudokuBoard
@@ -40,6 +41,18 @@ def test_fixed_cell_rejects_notes(qapp: QApplication) -> None:
     cell = SudokuCell(0, 0, 5)  # given -> fixed
     cell.toggle_note(4)
     assert cell.notes() == set()
+
+
+def test_keyboard_ignores_non_one_to_nine_input(qapp: QApplication) -> None:
+    cell = SudokuCell(0, 0, 0)
+    cell.show()
+    cell.setFocus()
+
+    QTest.keyClicks(cell, "a !0.")
+    assert cell.text() == ""
+
+    QTest.keyClicks(cell, "7")
+    assert cell.value == 7
 
 
 def test_notes_ignored_when_cell_has_value(qapp: QApplication) -> None:

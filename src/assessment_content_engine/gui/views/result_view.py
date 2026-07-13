@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 from assessment_content_engine.gui.components.buttons import PrimaryButton
 from assessment_content_engine.gui.components.cards import PanelCard
 from assessment_content_engine.gui.components.layout import ScreenHeader, configure_screen_layout
+from assessment_content_engine.gui.scoring import AssessmentResult
 from assessment_content_engine.gui.state.session_state import SessionState
 
 
@@ -18,6 +19,7 @@ class ResultView(QWidget):
     def __init__(self, state: SessionState, *, on_home: Callable[[], None]) -> None:
         super().__init__()
         self._state = state
+        self._result: AssessmentResult | None = None
         self._summary = QLabel("")
         self._summary.setObjectName("Muted")
         self._summary.setWordWrap(True)
@@ -38,7 +40,23 @@ class ResultView(QWidget):
         home.clicked.connect(on_home)
         layout.addWidget(home)
 
+    def set_result(self, result: AssessmentResult) -> None:
+        """Set the latest assessment result before navigation."""
+        self._result = result
+
     def refresh(self) -> None:
+        if self._result is not None:
+            result = self._result
+            status = "Completed" if result.completed else result.reason
+            self._summary.setText(
+                f"{result.game.value.replace('_', ' ').title()} - "
+                f"{result.difficulty.value.title()}\n"
+                f"{status}\n"
+                f"Score: {result.score} / 10\n"
+                f"Completion: {result.completion_percent:.0f}%\n"
+                f"Time: {result.elapsed_seconds} seconds"
+            )
+            return
         if self._state.last_error is not None and self._state.current_puzzle is not None:
             self._summary.setText(
                 f"{self._state.last_error}\n"

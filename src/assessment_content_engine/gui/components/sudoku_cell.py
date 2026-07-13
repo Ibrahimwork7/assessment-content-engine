@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QFocusEvent, QKeyEvent, QMouseEvent, QResizeEvent
+from PySide6.QtCore import QRegularExpression, Qt, Signal
+from PySide6.QtGui import (
+    QFocusEvent,
+    QKeyEvent,
+    QMouseEvent,
+    QRegularExpressionValidator,
+    QResizeEvent,
+)
 from PySide6.QtWidgets import QGridLayout, QLabel, QLineEdit, QWidget
 
 
@@ -22,10 +28,12 @@ class SudokuCell(QLineEdit):
         self._notes: set[int] = set()
         self._selected = False
         self._related = False
+        self._matching = False
         self._conflict = False
         self._completed = False
 
         self.setMaxLength(1)
+        self.setValidator(QRegularExpressionValidator(QRegularExpression("[1-9]?"), self))
         self.setAlignment(self.alignment().AlignCenter)
         self.setObjectName("SudokuCell")
         self.setReadOnly(self.fixed)
@@ -47,6 +55,8 @@ class SudokuCell(QLineEdit):
     def set_value(self, value: int) -> None:
         """Set an editable cell value. A confirmed value clears any notes."""
         if self.fixed:
+            return
+        if not 0 <= value <= 9:
             return
         self.setText(str(value) if value else "")
         if value:
@@ -110,12 +120,14 @@ class SudokuCell(QLineEdit):
         *,
         selected: bool = False,
         related: bool = False,
+        matching: bool = False,
         conflict: bool = False,
         completed: bool = False,
     ) -> None:
         """Update visual state properties used by the theme."""
         self._selected = selected
         self._related = related
+        self._matching = matching
         self._conflict = conflict
         self._completed = completed
         self._refresh_properties()
@@ -152,11 +164,15 @@ class SudokuCell(QLineEdit):
             self._update_notes_display()
             self.value_changed.emit()
             return
+        if text:
+            event.accept()
+            return
         super().keyPressEvent(event)
 
     def _refresh_properties(self) -> None:
         self.setProperty("selected", self._selected)
         self.setProperty("related", self._related)
+        self.setProperty("matching", self._matching)
         self.setProperty("conflict", self._conflict)
         self.setProperty("completed", self._completed)
         self.style().unpolish(self)

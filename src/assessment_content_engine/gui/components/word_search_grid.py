@@ -18,6 +18,9 @@ Cell = tuple[int, int]
 Grid = tuple[tuple[str, ...], ...]
 
 _INVALID_FLASH_MS = 260
+_MAX_GRID_PIXELS = 680
+_MAX_CELL_SIZE = 56
+_MIN_CELL_SIZE = 34
 
 
 def _sign(value: int) -> int:
@@ -46,7 +49,7 @@ def line_between(anchor: Cell, target: Cell) -> list[Cell]:
 class WordSearchCell(QLabel):
     """A single letter cell with selected / found / invalid visual states."""
 
-    def __init__(self, row: int, col: int, letter: str) -> None:
+    def __init__(self, row: int, col: int, letter: str, *, size: int = 48) -> None:
         super().__init__(letter)
         self.row = row
         self.col = col
@@ -55,7 +58,8 @@ class WordSearchCell(QLabel):
         self._invalid = False
         self.setObjectName("WordSearchCell")
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.setFixedSize(48, 48)
+        self.setFixedSize(size, size)
+        self.setStyleSheet(f"font-size: {max(18, size // 2)}px;")
         # Let the parent grid receive the mouse events for drag selection.
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self._refresh()
@@ -102,9 +106,17 @@ class WordSearchGrid(QWidget):
     def load_grid(self, grid: Grid) -> None:
         """Render a new letter grid."""
         self._clear()
+        dimension = max((len(row) for row in grid), default=0)
+        spacing = 5 if dimension <= 12 else 3
+        available = _MAX_GRID_PIXELS - 16 - spacing * max(dimension - 1, 0)
+        cell_size = max(
+            _MIN_CELL_SIZE,
+            min(_MAX_CELL_SIZE, available // dimension if dimension else _MAX_CELL_SIZE),
+        )
+        self._layout.setSpacing(spacing)
         for row, letters in enumerate(grid):
             for col, letter in enumerate(letters):
-                cell = WordSearchCell(row, col, letter)
+                cell = WordSearchCell(row, col, letter, size=cell_size)
                 self._cells[(row, col)] = cell
                 self._layout.addWidget(cell, row, col)
         self._anchor = None

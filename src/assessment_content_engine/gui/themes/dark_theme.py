@@ -336,6 +336,11 @@ def apply_dark_theme(application: QApplication) -> None:
         QLineEdit#SudokuCell[related="true"] {{
             background: #e7f0fb;
         }}
+        QLineEdit#SudokuCell[matching="true"] {{
+            background: #c9ddff;
+            color: #173f8f;
+            font-weight: 900;
+        }}
         QLineEdit#SudokuCell[selected="true"] {{
             background: #b9dcff;
             border: 2px solid #2d5dbd;
@@ -388,16 +393,18 @@ def apply_dark_theme(application: QApplication) -> None:
                 stop: 1 #0c1526
             );
             border: 3px solid #1d2c49;
-            border-radius: 12px;
+            border-radius: 8px;
+        }}
+        QScrollArea#CrosswordBoardViewport {{
+            background: transparent;
+            border: 0;
+        }}
+        QScrollArea#CrosswordBoardViewport QWidget#qt_scrollarea_viewport {{
+            background: transparent;
         }}
         QLineEdit#CrosswordCell {{
-            min-width: 46px;
-            max-width: 46px;
-            min-height: 46px;
-            max-height: 46px;
-            border-radius: 3px;
+            border-radius: 2px;
             border: 1px solid #26324c;
-            font-size: 22px;
             font-weight: 800;
         }}
         QLineEdit#CrosswordCell[black="false"] {{
@@ -448,7 +455,7 @@ def apply_dark_theme(application: QApplication) -> None:
         }}
         QLabel#CrosswordNumber {{
             color: #a6b7db;
-            font-size: 10px;
+            font-size: 8px;
             font-weight: 800;
             background: transparent;
         }}
@@ -462,9 +469,14 @@ def apply_dark_theme(application: QApplication) -> None:
         QLabel#CrosswordClue {{
             color: {PALETTE.muted_text};
             font-size: 15px;
-            padding: 7px 10px;
-            border-radius: 8px;
+            padding: 9px 11px;
+            border-radius: 6px;
             line-height: 1.3;
+        }}
+        QLabel#CrosswordClue[completedClue="true"] {{
+            color: #b8efcc;
+            background: #153b2a;
+            border-left: 3px solid {PALETTE.success};
         }}
         QLabel#CrosswordClue[activeClue="true"] {{
             color: #ffffff;
@@ -474,9 +486,7 @@ def apply_dark_theme(application: QApplication) -> None:
                 stop: 1 #26406f
             );
             font-weight: 800;
-        }}
-        QLabel#CrosswordClue[completedClue="true"] {{
-            color: {PALETTE.success};
+            border-left: 3px solid #78a6ff;
         }}
         """
     )

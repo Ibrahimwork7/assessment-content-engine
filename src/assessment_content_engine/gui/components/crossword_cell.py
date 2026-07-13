@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QFocusEvent, QKeyEvent, QMouseEvent
+from PySide6.QtGui import QFocusEvent, QFont, QKeyEvent, QMouseEvent
 from PySide6.QtWidgets import QLabel, QLineEdit
 
 
@@ -20,6 +20,7 @@ class CrosswordCell(QLineEdit):
         col: int,
         *,
         black: bool = False,
+        size: int = 52,
     ) -> None:
         super().__init__()
         self.row = row
@@ -32,8 +33,14 @@ class CrosswordCell(QLineEdit):
         self._completed = False
 
         self.setObjectName("CrosswordCell")
+        self.setFixedSize(size, size)
+        answer_font = QFont(self.font())
+        answer_font.setPixelSize(max(22, size // 2))
+        answer_font.setWeight(QFont.Weight.Bold)
+        self.setFont(answer_font)
         self.setMaxLength(1)
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setTextMargins(0, 6, 0, 0)
         self.setReadOnly(black)
         self.setEnabled(not black)
         self.setProperty("black", black)
@@ -42,7 +49,14 @@ class CrosswordCell(QLineEdit):
         self._number_label = QLabel("", self)
         self._number_label.setObjectName("CrosswordNumber")
         self._number_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self._number_label.setGeometry(4, 2, 20, 13)
+        number_font = QFont("Segoe UI")
+        number_font.setPixelSize(9)
+        number_font.setWeight(QFont.Weight.DemiBold)
+        self._number_label.setFont(number_font)
+        self._number_label.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
+        )
+        self._number_label.setGeometry(4, 2, 22, 15)
         self._number_label.hide()
 
         self._refresh_properties()
@@ -55,6 +69,7 @@ class CrosswordCell(QLineEdit):
         else:
             self._number_label.setText(str(number))
             self._number_label.show()
+            self._number_label.raise_()
 
     @property
     def value(self) -> str:

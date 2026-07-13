@@ -53,6 +53,21 @@ def test_grid_loads_cells(qapp: QApplication) -> None:
     assert grid._cells[(0, 0)].text() == "C"
 
 
+def test_grid_scales_cells_to_board_dimension(qapp: QApplication) -> None:
+    grid = WordSearchGrid()
+    easy_grid = tuple(tuple("A" for _ in range(10)) for _ in range(10))
+    expert_grid = tuple(tuple("A" for _ in range(18)) for _ in range(18))
+
+    grid.load_grid(easy_grid)
+    easy_size = grid._cells[(0, 0)].width()
+    grid.load_grid(expert_grid)
+    expert_size = grid._cells[(0, 0)].width()
+
+    assert easy_size == 56
+    assert expert_size < easy_size
+    assert expert_size >= 34
+
+
 def test_mark_found_sets_found_state(qapp: QApplication) -> None:
     grid = WordSearchGrid()
     grid.load_grid(GRID)

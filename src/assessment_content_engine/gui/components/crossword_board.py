@@ -10,6 +10,9 @@ from assessment_content_engine.gui.components.crossword_cell import CrosswordCel
 
 Cell = tuple[int, int]
 ClueKey = tuple[int, str]
+_MAX_BOARD_PIXELS = 760
+_MAX_CELL_SIZE = 56
+_MIN_CELL_SIZE = 42
 
 
 def clue_key(clue: CrosswordClue) -> ClueKey:
@@ -46,8 +49,8 @@ class CrosswordBoard(QWidget):
         self._paused = False
 
         layout = QGridLayout(self)
-        layout.setContentsMargins(4, 4, 4, 4)
-        layout.setSpacing(2)
+        layout.setContentsMargins(6, 6, 6, 6)
+        layout.setSpacing(3)
         self._layout = layout
 
     @property
@@ -59,6 +62,12 @@ class CrosswordBoard(QWidget):
         """Render a new crossword puzzle."""
         self._clear()
         self._clues = puzzle.clues
+        dimension = max(puzzle.rows, puzzle.cols)
+        available = _MAX_BOARD_PIXELS - 12 - 3 * max(dimension - 1, 0)
+        cell_size = max(
+            _MIN_CELL_SIZE,
+            min(_MAX_CELL_SIZE, available // dimension),
+        )
         for clue in puzzle.clues:
             for clue_cell, letter in zip(clue.cells(), clue.answer, strict=True):
                 self._letters[clue_cell] = letter
@@ -67,7 +76,12 @@ class CrosswordBoard(QWidget):
         for row in range(puzzle.rows):
             for col in range(puzzle.cols):
                 cell_id = (row, col)
-                widget = CrosswordCell(row, col, black=cell_id not in self._letters)
+                widget = CrosswordCell(
+                    row,
+                    col,
+                    black=cell_id not in self._letters,
+                    size=cell_size,
+                )
                 widget.selected.connect(self._select_cell)
                 widget.value_changed.connect(self._handle_value_changed)
                 widget.navigation_requested.connect(self._handle_navigation)
@@ -114,6 +128,17 @@ class CrosswordBoard(QWidget):
         """Return solved clue keys."""
         values = self.values()
         return {clue_key(clue) for clue in self._clues if clue_is_solved(clue, values)}
+
+    def correct_letter_count(self) -> int:
+        """Return the number of entered letters that match their answers."""
+        return sum(
+            value == self._letters[cell]
+            for cell, value in self.values().items()
+        )
+
+    def playable_cell_count(self) -> int:
+        """Return the number of answer cells in the board."""
+        return len(self._letters)
 
     def select_clue(self, clue: CrosswordClue) -> None:
         """Select and highlight a clue."""

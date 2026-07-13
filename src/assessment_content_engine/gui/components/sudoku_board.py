@@ -229,11 +229,11 @@ class SudokuBoard(QWidget):
                         _box_start(row) == _box_start(selected_row)
                         and _box_start(col) == _box_start(selected_col)
                     )
-                    or (selected_value != 0 and grid[row][col] == selected_value)
                 )
             cell.set_visual_state(
                 selected=(row, col) == self._selected,
                 related=related,
+                matching=selected_value != 0 and grid[row][col] == selected_value,
                 conflict=(row, col) in conflicts,
                 completed=False,
             )
