@@ -12,7 +12,6 @@ from collections.abc import Callable
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QApplication,
-    QComboBox,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -24,9 +23,8 @@ from PySide6.QtWidgets import (
 from assessment_content_engine.core import EngineError
 from assessment_content_engine.domain import Difficulty, SudokuPuzzle
 from assessment_content_engine.gui.components.buttons import GhostButton, PrimaryButton
-from assessment_content_engine.gui.components.cards import PanelCard
 from assessment_content_engine.gui.components.dialogs import show_error
-from assessment_content_engine.gui.components.layout import ScreenHeader, configure_screen_layout
+from assessment_content_engine.gui.components.layout import configure_screen_layout
 from assessment_content_engine.gui.components.sudoku_board import SudokuBoard
 from assessment_content_engine.gui.components.timer import GameTimer
 from assessment_content_engine.gui.services.puzzle_service import PuzzleService
@@ -35,6 +33,7 @@ from assessment_content_engine.gui.state.session_state import SessionState
 _BOARD_PAGE = 0
 _COMPLETED_PAGE = 1
 _DEFAULT_MAX_FOCUS_VIOLATIONS = 3
+_MAX_MISTAKES = 3
 
 
 def _format_time(seconds: int) -> str:
@@ -69,6 +68,7 @@ class SudokuView(QWidget):
         max_focus_violations: int = _DEFAULT_MAX_FOCUS_VIOLATIONS,
     ) -> None:
         super().__init__()
+        self.setObjectName("SudokuScreen")
         self._state = state
         self._service = service
         self._on_return_to_games = on_return_to_games
@@ -79,6 +79,7 @@ class SudokuView(QWidget):
         self._mistakes = 0
         self._focus_loss_count = 0
         self._max_focus_violations = max_focus_violations
+        self._difficulty_buttons: dict[Difficulty, GhostButton] = {}
 
         application = QApplication.instance()
         if isinstance(application, QApplication):
@@ -86,8 +87,7 @@ class SudokuView(QWidget):
 
         layout = QVBoxLayout(self)
         configure_screen_layout(layout)
-
-        self._header = ScreenHeader("Sudoku", "Assessment mode")
+        layout.setContentsMargins(36, 26, 36, 28)
 
         self._stack = QStackedWidget()
         self._stack.addWidget(self._build_board_page(on_back))
@@ -97,12 +97,12 @@ class SudokuView(QWidget):
         self._status.setObjectName("Muted")
         self._status.setWordWrap(True)
 
-        layout.addWidget(self._header)
         layout.addWidget(self._stack, 1)
         layout.addWidget(self._status)
 
         self._board.completed.connect(self._handle_completed)
         self._board.changed.connect(self._handle_changed)
+        self._board.mistake_made.connect(self._handle_mistake)
 
     def refresh(self) -> None:
         """Entry point called by navigation when the Sudoku screen is shown."""
@@ -115,47 +115,68 @@ class SudokuView(QWidget):
         page = QWidget()
         page_layout = QHBoxLayout(page)
         page_layout.setContentsMargins(0, 0, 0, 0)
-        page_layout.setSpacing(26)
+        page_layout.setSpacing(32)
 
-        board_panel = PanelCard()
-        board_layout = QVBoxLayout(board_panel)
-        board_layout.setContentsMargins(28, 28, 28, 28)
+        board_column = QWidget()
+        board_column.setObjectName("SudokuBoardColumn")
+        board_layout = QVBoxLayout(board_column)
+        board_layout.setContentsMargins(0, 0, 0, 0)
+        board_layout.setSpacing(18)
+        board_layout.addWidget(self._difficulty_bar())
+        board_layout.addStretch(1)
         board_layout.addWidget(self._board, alignment=Qt.AlignmentFlag.AlignCenter)
+        board_layout.addStretch(1)
 
-        side_panel = PanelCard()
-        side_panel.setMaximumWidth(360)
+        side_panel = QWidget()
+        side_panel.setObjectName("SudokuSidePanel")
+        side_panel.setMinimumWidth(300)
+        side_panel.setMaximumWidth(380)
         side_layout = QVBoxLayout(side_panel)
-        side_layout.setContentsMargins(24, 24, 24, 24)
-        side_layout.setSpacing(14)
-
-        self._difficulty_selector = QComboBox()
-        for difficulty in Difficulty:
-            self._difficulty_selector.addItem(difficulty.value.title(), difficulty.value)
-        self._difficulty_selector.currentIndexChanged.connect(self._change_difficulty)
+        side_layout.setContentsMargins(4, 0, 4, 0)
+        side_layout.setSpacing(18)
 
         self._mistake_label = QLabel("Mistakes: 0")
         self._mistake_label.setObjectName("SectionTitle")
+        self._timer_label = QLabel("Time")
+        self._timer_label.setObjectName("Muted")
+        self._timer_label.setAlignment(Qt.AlignmentFlag.AlignRight)
         self._focus_label = QLabel("Focus warnings: 0")
         self._focus_label.setObjectName("Muted")
         self._focus_label.setWordWrap(True)
 
-        side_layout.addWidget(self._timer)
-        side_layout.addWidget(QLabel("Difficulty"))
-        side_layout.addWidget(self._difficulty_selector)
-        side_layout.addWidget(self._mistake_label)
-        side_layout.addWidget(self._focus_label)
-        side_layout.addSpacing(6)
+        top_stats = QHBoxLayout()
+        top_stats.setSpacing(18)
+        mistakes = QVBoxLayout()
+        mistakes.setSpacing(2)
+        mistake_title = QLabel("Mistakes")
+        mistake_title.setObjectName("Muted")
+        mistakes.addWidget(mistake_title)
+        mistakes.addWidget(self._mistake_label)
+        time_box = QVBoxLayout()
+        time_box.setSpacing(2)
+        time_box.addWidget(self._timer_label)
+        time_box.addWidget(self._timer)
+        top_stats.addLayout(mistakes)
+        top_stats.addStretch(1)
+        top_stats.addLayout(time_box)
+
+        side_layout.addLayout(top_stats)
         side_layout.addLayout(self._utility_controls(on_back))
-        side_layout.addSpacing(8)
         side_layout.addLayout(self._number_keypad())
+        new_game = PrimaryButton("New Game")
+        new_game.setObjectName("SudokuNewGameButton")
+        new_game.clicked.connect(self._load_puzzle)
+        side_layout.addWidget(new_game)
+        side_layout.addWidget(self._focus_label)
         side_layout.addStretch(1)
 
-        page_layout.addWidget(board_panel, 1)
-        page_layout.addWidget(side_panel)
+        page_layout.addWidget(board_column, 65)
+        page_layout.addWidget(side_panel, 35)
         return page
 
     def _build_completed_page(self) -> QWidget:
-        page = PanelCard()
+        page = QWidget()
+        page.setObjectName("SudokuResultPanel")
         page_layout = QVBoxLayout(page)
         page_layout.setContentsMargins(28, 40, 28, 40)
         page_layout.setSpacing(14)
@@ -186,39 +207,55 @@ class SudokuView(QWidget):
         page_layout.addStretch(1)
         return page
 
+    def _difficulty_bar(self) -> QWidget:
+        bar = QWidget()
+        bar.setObjectName("SudokuDifficultyBar")
+        layout = QHBoxLayout(bar)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(8)
+        label = QLabel("Difficulty:")
+        label.setObjectName("SudokuDifficultyLabel")
+        layout.addWidget(label)
+        for difficulty in Difficulty:
+            button = GhostButton(difficulty.value.title())
+            button.setObjectName("SudokuDifficultyButton")
+            button.clicked.connect(
+                lambda _checked=False, value=difficulty: self._change_difficulty(value)
+            )
+            self._difficulty_buttons[difficulty] = button
+            layout.addWidget(button)
+        layout.addStretch(1)
+        return bar
+
     def _utility_controls(self, on_back: Callable[[], None]) -> QGridLayout:
         controls = QGridLayout()
-        controls.setSpacing(8)
+        controls.setSpacing(14)
 
         undo = GhostButton("Undo")
+        undo.setObjectName("SudokuToolButton")
         undo.clicked.connect(self._undo)
         eraser = GhostButton("Eraser")
+        eraser.setObjectName("SudokuToolButton")
         eraser.clicked.connect(self._erase)
         self._notes = GhostButton("Notes")
+        self._notes.setObjectName("SudokuToolButton")
         self._notes.setCheckable(True)
         self._notes.clicked.connect(self._toggle_notes)
-        hint = GhostButton("Hint")
-        hint.clicked.connect(self._hint)
-        new_game = PrimaryButton("New Game")
-        new_game.clicked.connect(self._load_puzzle)
         back = GhostButton("Back")
         back.clicked.connect(on_back)
 
         controls.addWidget(undo, 0, 0)
         controls.addWidget(eraser, 0, 1)
         controls.addWidget(self._notes, 1, 0)
-        controls.addWidget(hint, 1, 1)
-        controls.addWidget(new_game, 2, 0, 1, 2)
-        controls.addWidget(back, 3, 0, 1, 2)
+        controls.addWidget(back, 1, 1)
         return controls
 
     def _number_keypad(self) -> QGridLayout:
         keypad = QGridLayout()
-        keypad.setSpacing(10)
+        keypad.setSpacing(8)
         for number in range(1, 10):
             button = PrimaryButton(str(number))
-            button.setMinimumWidth(74)
-            button.setMinimumHeight(58)
+            button.setObjectName("SudokuNumberButton")
             button.clicked.connect(lambda _checked=False, value=number: self._enter_number(value))
             keypad.addWidget(button, (number - 1) // 3, (number - 1) % 3)
         return keypad
@@ -231,7 +268,7 @@ class SudokuView(QWidget):
             return
 
         difficulty = self._state.selected_difficulty
-        self._header.set_subtitle(f"Difficulty: {difficulty.value.title()}")
+        self._refresh_difficulty_buttons()
         try:
             puzzle = self._service.next_puzzle(
                 self._state.selected_game,
@@ -260,6 +297,7 @@ class SudokuView(QWidget):
         self._notes.setChecked(False)
 
         self._board.load_grid(content.grid)
+        self._board.set_notes_mode(False)
         self._stack.setCurrentIndex(_BOARD_PAGE)
         self._status.setText("Fill every cell. The timer keeps running during assessment.")
         self._update_counters()
@@ -267,28 +305,26 @@ class SudokuView(QWidget):
 
     # --- interaction -------------------------------------------------------
 
-    def _change_difficulty(self) -> None:
-        selected = self._difficulty_selector.currentData()
-        if not isinstance(selected, str):
-            return
-        self._state.selected_difficulty = Difficulty(selected)
+    def _change_difficulty(self, difficulty: Difficulty) -> None:
+        self._state.selected_difficulty = difficulty
         self._load_puzzle()
 
     def _sync_difficulty_selector(self) -> None:
-        if self._state.selected_difficulty is None:
-            return
-        target = self._state.selected_difficulty.value
-        index = self._difficulty_selector.findData(target)
-        if index >= 0:
-            self._difficulty_selector.blockSignals(True)
-            self._difficulty_selector.setCurrentIndex(index)
-            self._difficulty_selector.blockSignals(False)
+        self._refresh_difficulty_buttons()
+
+    def _refresh_difficulty_buttons(self) -> None:
+        for difficulty, button in self._difficulty_buttons.items():
+            active = difficulty is self._state.selected_difficulty
+            button.setProperty("activeDifficulty", active)
+            style = button.style()
+            style.unpolish(button)
+            style.polish(button)
 
     def _enter_number(self, value: int) -> None:
         if self._completed:
             return
         if self._notes_enabled:
-            self._status.setText(f"Note mode active. Candidate noted: {value}.")
+            self._board.toggle_note_on_selected(value)
             return
         self._board.set_selected_value(value)
 
@@ -301,24 +337,33 @@ class SudokuView(QWidget):
 
     def _toggle_notes(self) -> None:
         self._notes_enabled = self._notes.isChecked()
-        self._status.setText("Notes enabled." if self._notes_enabled else "Notes disabled.")
-
-    def _hint(self) -> None:
-        candidates = sorted(self._board.candidates_for_selected())
-        if candidates:
-            self._status.setText("Possible values: " + ", ".join(str(v) for v in candidates))
-        else:
-            self._status.setText("Select an empty editable cell for a hint.")
+        self._board.set_notes_mode(self._notes_enabled)
+        self._status.setText(
+            "Notes on: number buttons add pencil marks."
+            if self._notes_enabled
+            else "Notes off: number buttons enter answers."
+        )
 
     def _handle_changed(self, conflicts: int) -> None:
         if self._completed:
             return
-        self._mistakes = conflicts
         self._update_counters()
         if conflicts:
             self._status.setText(f"{conflicts} conflicting cell(s) highlighted.")
         else:
             self._status.setText("No conflicts.")
+
+    def _handle_mistake(self) -> None:
+        if self._completed:
+            return
+        self._mistakes += 1
+        self._update_counters()
+        if self._mistakes >= _MAX_MISTAKES:
+            self._end_for_mistakes()
+            return
+        self._status.setText(
+            f"Mistake {self._mistakes}/{_MAX_MISTAKES}. Conflicting entry highlighted."
+        )
 
     def _handle_application_state(self, state: Qt.ApplicationState) -> None:
         if state is Qt.ApplicationState.ApplicationActive:
@@ -345,6 +390,19 @@ class SudokuView(QWidget):
         self._result_summary.setText(
             "Assessment ended due to focus warnings.\n"
             f"Warnings: {self._focus_loss_count}\n"
+            f"Time: {_format_time(self._state.elapsed_seconds)}"
+        )
+        self._stack.setCurrentIndex(_COMPLETED_PAGE)
+
+    def _end_for_mistakes(self) -> None:
+        self._completed = True
+        self._timer.stop()
+        self._board.set_paused(True)
+        self._state.elapsed_seconds = self._timer.elapsed_seconds
+        self._state.completed = False
+        self._result_summary.setText(
+            "Assessment ended due to mistakes.\n"
+            f"Mistakes: {self._mistakes}/{_MAX_MISTAKES}\n"
             f"Time: {_format_time(self._state.elapsed_seconds)}"
         )
         self._stack.setCurrentIndex(_COMPLETED_PAGE)
@@ -382,7 +440,7 @@ class SudokuView(QWidget):
             show_error(self, "Sudoku Error", str(exc))
 
     def _update_counters(self) -> None:
-        self._mistake_label.setText(f"Mistakes: {self._mistakes}")
+        self._mistake_label.setText(f"Mistakes: {self._mistakes}/{_MAX_MISTAKES}")
         self._focus_label.setText(
             f"Focus warnings: {self._focus_loss_count}/{self._max_focus_violations}"
         )

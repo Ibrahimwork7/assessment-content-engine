@@ -207,45 +207,155 @@ def apply_dark_theme(application: QApplication) -> None:
             border-radius: 4px;
             background: {PALETTE.accent};
         }}
-        QWidget#SudokuBoard {{
-            background: {PALETTE.border};
-            border: 3px solid {PALETTE.border};
-            border-radius: 14px;
+        QWidget#SudokuScreen {{
+            background: #f8fbff;
+            color: #263d5c;
         }}
-        QLineEdit[fixed="true"] {{
-            min-width: 58px;
-            max-width: 58px;
-            min-height: 58px;
-            max-height: 58px;
-            background: #dce8ff;
-            color: #06111f;
-            font-size: 24px;
+        QWidget#SudokuScreen QWidget {{
+            background: transparent;
+            color: #263d5c;
+        }}
+        QWidget#SudokuScreen QLabel#Muted {{
+            color: #7b8ba3;
+        }}
+        QWidget#SudokuScreen QLabel#SectionTitle {{
+            color: #263d5c;
+            font-size: 16px;
             font-weight: 900;
         }}
-        QLineEdit[fixed="false"] {{
-            min-width: 58px;
-            max-width: 58px;
-            min-height: 58px;
-            max-height: 58px;
-            background: #f8fbff;
-            color: #07111f;
-            font-size: 24px;
+        QWidget#SudokuScreen QLabel#ScreenTitle {{
+            color: #263d5c;
+        }}
+        QWidget#SudokuBoardColumn {{
+            background: transparent;
+        }}
+        QWidget#SudokuSidePanel {{
+            background: transparent;
+        }}
+        QWidget#SudokuDifficultyBar {{
+            background: transparent;
+        }}
+        QLabel#SudokuDifficultyLabel {{
+            color: #8b9bb3;
+            font-size: 15px;
             font-weight: 800;
         }}
-        QLineEdit[selected="true"] {{
-            background: #bcd4ff;
-            border: 3px solid {PALETTE.sudoku};
+        QPushButton#SudokuDifficultyButton {{
+            min-width: 0;
+            min-height: 30px;
+            border: 0;
+            border-radius: 6px;
+            padding: 4px 6px;
+            background: transparent;
+            color: #68778e;
+            font-size: 15px;
+            font-weight: 800;
         }}
-        QLineEdit[related="true"] {{
-            background: #e8f0ff;
+        QPushButton#SudokuDifficultyButton:hover {{
+            color: #315cad;
+            background: #eef4ff;
         }}
-        QLineEdit[conflict="true"] {{
+        QPushButton#SudokuDifficultyButton[activeDifficulty="true"] {{
+            color: #285bb8;
+            background: #e6efff;
+        }}
+        QPushButton#SudokuToolButton {{
+            min-width: 76px;
+            max-width: 76px;
+            min-height: 76px;
+            max-height: 76px;
+            border-radius: 38px;
+            background: #e9eef6;
+            color: #2d5dbd;
+            border: 0;
+            font-size: 13px;
+            font-weight: 900;
+        }}
+        QPushButton#SudokuToolButton:hover {{
+            background: #dbe7fb;
+        }}
+        QPushButton#SudokuToolButton:checked {{
+            background: #e7efff;
+            border: 2px solid #2d5dbd;
+        }}
+        QPushButton#SudokuNumberButton {{
+            min-width: 92px;
+            min-height: 70px;
+            border-radius: 6px;
+            background: #e9eef6;
+            color: #2d5dbd;
+            border: 0;
+            font-size: 38px;
+            font-weight: 400;
+        }}
+        QPushButton#SudokuNumberButton:hover {{
+            background: #dbe7fb;
+        }}
+        QPushButton#SudokuNewGameButton {{
+            min-height: 60px;
+            border-radius: 6px;
+            background: #5f7fc5;
+            color: white;
+            font-size: 18px;
+            font-weight: 900;
+        }}
+        QWidget#SudokuResultPanel {{
+            background: #f8fbff;
+            border-radius: 6px;
+        }}
+        QWidget#SudokuBoard {{
+            background: #2f4668;
+            border: 2px solid #2f4668;
+            border-radius: 2px;
+        }}
+        QLineEdit#SudokuCell {{
+            min-width: 64px;
+            max-width: 64px;
+            min-height: 64px;
+            max-height: 64px;
+            border-radius: 0;
+            border: 1px solid #bdc8d8;
+            font-size: 28px;
+        }}
+        QLineEdit#SudokuCell[boxRight="true"] {{
+            border-right: 3px solid #2f4668;
+        }}
+        QLineEdit#SudokuCell[boxBottom="true"] {{
+            border-bottom: 3px solid #2f4668;
+        }}
+        QLineEdit#SudokuCell[fixed="true"] {{
+            background: #dce8ff;
+            color: #06111f;
+            font-weight: 900;
+        }}
+        QLineEdit#SudokuCell[fixed="false"] {{
+            background: #f8fbff;
+            color: #07111f;
+            font-weight: 500;
+        }}
+        QLineEdit#SudokuCell[related="true"] {{
+            background: #e7f0fb;
+        }}
+        QLineEdit#SudokuCell[selected="true"] {{
+            background: #b9dcff;
+            border: 2px solid #2d5dbd;
+        }}
+        QLineEdit#SudokuCell[conflict="true"] {{
             background: #fecdd3;
             color: #7f1d1d;
         }}
-        QLineEdit[completed="true"] {{
+        QLineEdit#SudokuCell[completed="true"] {{
             background: #bbf7d0;
             color: #052e16;
+        }}
+        QWidget#SudokuScreen QWidget#SudokuNotesOverlay {{
+            background: transparent;
+        }}
+        QWidget#SudokuScreen QLabel#SudokuNote {{
+            color: #5b7099;
+            font-size: 12px;
+            font-weight: 700;
+            background: transparent;
         }}
         QWidget#WordSearchGrid {{
             background: {PALETTE.border};
@@ -272,49 +382,100 @@ def apply_dark_theme(application: QApplication) -> None:
             color: #7f1d1d;
         }}
         QWidget#CrosswordBoard {{
-            background: {PALETTE.border_soft};
-            border: 3px solid {PALETTE.border_soft};
-            border-radius: 14px;
+            background: qlineargradient(
+                x1: 0, y1: 0, x2: 1, y2: 1,
+                stop: 0 #12203a,
+                stop: 1 #0c1526
+            );
+            border: 3px solid #1d2c49;
+            border-radius: 12px;
         }}
         QLineEdit#CrosswordCell {{
-            min-width: 38px;
-            max-width: 38px;
-            min-height: 38px;
-            max-height: 38px;
-            border-radius: 2px;
-            border: 1px solid {PALETTE.border_soft};
-            font-size: 18px;
-            font-weight: 900;
-        }}
-        QLineEdit#CrosswordCell[black="true"] {{
-            background: #050816;
-            border-color: #050816;
-            color: #050816;
+            min-width: 46px;
+            max-width: 46px;
+            min-height: 46px;
+            max-height: 46px;
+            border-radius: 3px;
+            border: 1px solid #26324c;
+            font-size: 22px;
+            font-weight: 800;
         }}
         QLineEdit#CrosswordCell[black="false"] {{
-            background: #f8fbff;
-            color: #07111f;
+            background: qlineargradient(
+                x1: 0, y1: 0, x2: 0, y2: 1,
+                stop: 0 #243350,
+                stop: 1 #1a2740
+            );
+            color: #eef4ff;
         }}
         QLineEdit#CrosswordCell[highlighted="true"] {{
-            background: #fef3c7;
-        }}
-        QLineEdit#CrosswordCell[selected="true"] {{
-            background: #fde68a;
-            border: 3px solid {PALETTE.crossword};
-        }}
-        QLineEdit#CrosswordCell[conflict="true"] {{
-            background: #fecdd3;
-            color: #7f1d1d;
+            background: qlineargradient(
+                x1: 0, y1: 0, x2: 0, y2: 1,
+                stop: 0 #33508f,
+                stop: 1 #294173
+            );
+            color: #f4f8ff;
         }}
         QLineEdit#CrosswordCell[completed="true"] {{
-            background: #bbf7d0;
-            color: #052e16;
+            background: qlineargradient(
+                x1: 0, y1: 0, x2: 0, y2: 1,
+                stop: 0 #1f5138,
+                stop: 1 #163b27
+            );
+            color: #c9f5da;
         }}
-        QLabel[activeClue="true"] {{
-            color: {PALETTE.crossword};
-            font-weight: 900;
+        QLineEdit#CrosswordCell[selected="true"] {{
+            background: qlineargradient(
+                x1: 0, y1: 0, x2: 0, y2: 1,
+                stop: 0 #5385e6,
+                stop: 1 #4066c0
+            );
+            border: 2px solid {PALETTE.accent_hover};
+            color: #ffffff;
         }}
-        QLabel[completedClue="true"] {{
+        QLineEdit#CrosswordCell[conflict="true"] {{
+            background: #5b2130;
+            color: #ffd9df;
+        }}
+        QLineEdit#CrosswordCell[black="true"] {{
+            background: qlineargradient(
+                x1: 0, y1: 0, x2: 1, y2: 1,
+                stop: 0 #0a0f1c,
+                stop: 1 #05070f
+            );
+            border-color: #05070f;
+            color: #05070f;
+        }}
+        QLabel#CrosswordNumber {{
+            color: #a6b7db;
+            font-size: 10px;
+            font-weight: 800;
+            background: transparent;
+        }}
+        QScrollArea#CrosswordCluePanel {{
+            background: transparent;
+            border: 0;
+        }}
+        QWidget#CrosswordClueContainer {{
+            background: transparent;
+        }}
+        QLabel#CrosswordClue {{
+            color: {PALETTE.muted_text};
+            font-size: 15px;
+            padding: 7px 10px;
+            border-radius: 8px;
+            line-height: 1.3;
+        }}
+        QLabel#CrosswordClue[activeClue="true"] {{
+            color: #ffffff;
+            background: qlineargradient(
+                x1: 0, y1: 0, x2: 1, y2: 0,
+                stop: 0 #2f4a86,
+                stop: 1 #26406f
+            );
+            font-weight: 800;
+        }}
+        QLabel#CrosswordClue[completedClue="true"] {{
             color: {PALETTE.success};
         }}
         """

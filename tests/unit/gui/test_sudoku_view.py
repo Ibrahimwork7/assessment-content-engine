@@ -5,6 +5,7 @@ from __future__ import annotations
 from PySide6.QtWidgets import QApplication
 
 from assessment_content_engine.domain import Difficulty, SudokuPuzzle
+from assessment_content_engine.gui.components.buttons import GhostButton
 from assessment_content_engine.gui.services.puzzle_service import PuzzleService
 from assessment_content_engine.gui.state.session_state import SessionState
 from assessment_content_engine.gui.views.sudoku_view import (
@@ -95,6 +96,15 @@ def test_sudoku_controls_include_no_pause_button(qapp: QApplication) -> None:
     assert not hasattr(view, "_pause_button")
 
 
+def test_sudoku_controls_remove_hint_master_and_extreme(qapp: QApplication) -> None:
+    view, _service, _events = _make_view(NEAR_SOLVED)
+    view.refresh()
+    button_labels = {button.text() for button in view.findChildren(GhostButton)}
+    assert "Hint" not in button_labels
+    assert "Master" not in button_labels
+    assert "Extreme" not in button_labels
+
+
 def test_keypad_eraser_and_undo_update_selected_cell(qapp: QApplication) -> None:
     view, _service, _events = _make_view(NEAR_SOLVED)
     view.refresh()
@@ -106,6 +116,34 @@ def test_keypad_eraser_and_undo_update_selected_cell(qapp: QApplication) -> None
     assert view._board._cells[(0, 0)].value == 0
     view._undo()
     assert view._board._cells[(0, 0)].value == 4
+
+
+def test_wrong_entry_counts_as_one_mistake_not_related_conflicts(qapp: QApplication) -> None:
+    view, _service, _events = _make_view(NEAR_SOLVED)
+    view.refresh()
+    view._board._select_cell(0, 0)
+
+    view._enter_number(6)
+
+    assert view._mistakes == 1
+    assert "1/3" in view._mistake_label.text()
+
+
+def test_three_wrong_entries_end_assessment(qapp: QApplication) -> None:
+    view, service, _events = _make_view(NEAR_SOLVED)
+    view.refresh()
+    view._board._select_cell(0, 0)
+
+    view._enter_number(6)
+    view._enter_number(7)
+    view._enter_number(8)
+
+    assert view._mistakes == 3
+    assert view._completed
+    assert not view._state.completed
+    assert view._stack.currentIndex() == _COMPLETED_PAGE
+    assert "Assessment ended due to mistakes" in view._result_summary.text()
+    assert service.completed_ids == []
 
 
 def test_completion_records_and_shows_result(qapp: QApplication) -> None:

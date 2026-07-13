@@ -7,8 +7,10 @@ from collections.abc import Callable
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import (
+    QFrame,
     QHBoxLayout,
     QLabel,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
@@ -39,7 +41,7 @@ class _ClueLabel(QLabel):
     def __init__(self, clue: CrosswordClue) -> None:
         super().__init__(format_clue(clue))
         self.clue = clue
-        self.setObjectName("Muted")
+        self.setObjectName("CrosswordClue")
         self.setWordWrap(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setProperty("activeClue", False)
@@ -98,28 +100,12 @@ class CrosswordView(QWidget):
         configure_screen_layout(layout)
 
         self._header = ScreenHeader("Crossword", "Loading puzzle...")
-
-        new_button = GhostButton("New Puzzle")
-        new_button.clicked.connect(self._load_puzzle)
-        back_button = GhostButton("Back")
-        back_button.clicked.connect(on_back)
-
-        controls = QHBoxLayout()
-        controls.setSpacing(14)
-        controls.addWidget(self._timer)
-        controls.addStretch(1)
-        controls.addWidget(new_button)
-        controls.addWidget(back_button)
-
-        self._play_page = self._build_play_page()
-
         self._status = QLabel("")
         self._status.setObjectName("Muted")
         self._status.setWordWrap(True)
 
         layout.addWidget(self._header)
-        layout.addLayout(controls)
-        layout.addWidget(self._play_page, 1)
+        layout.addWidget(self._build_play_page(on_back), 1)
         layout.addWidget(self._status)
 
         self._board.active_clue_changed.connect(self._handle_active_clue)
@@ -130,40 +116,69 @@ class CrosswordView(QWidget):
         """Entry point called by navigation when the Crossword screen is shown."""
         self._load_puzzle()
 
-    def _build_play_page(self) -> QWidget:
+    def _build_play_page(self, on_back: Callable[[], None]) -> QWidget:
         page = QWidget()
         page_layout = QHBoxLayout(page)
         page_layout.setContentsMargins(0, 0, 0, 0)
-        page_layout.setSpacing(20)
+        page_layout.setSpacing(24)
 
         board_panel = PanelCard()
         board_layout = QVBoxLayout(board_panel)
-        board_layout.setContentsMargins(24, 24, 24, 24)
+        board_layout.setContentsMargins(28, 28, 28, 28)
         board_layout.addWidget(self._board, alignment=Qt.AlignmentFlag.AlignCenter)
 
         clues_panel = PanelCard()
-        clues_panel.setMaximumWidth(380)
+        clues_panel.setMinimumWidth(340)
+        clues_panel.setMaximumWidth(420)
         clues_layout = QVBoxLayout(clues_panel)
-        clues_layout.setContentsMargins(24, 24, 24, 24)
-        clues_layout.setSpacing(12)
+        clues_layout.setContentsMargins(22, 22, 14, 22)
+        clues_layout.setSpacing(14)
+
+        # Controls sit cleanly above the clue list.
+        new_button = GhostButton("New Puzzle")
+        new_button.clicked.connect(self._load_puzzle)
+        back_button = GhostButton("Back")
+        back_button.clicked.connect(on_back)
+        controls = QHBoxLayout()
+        controls.setSpacing(12)
+        controls.addWidget(self._timer)
+        controls.addStretch(1)
+        controls.addWidget(new_button)
+        controls.addWidget(back_button)
 
         self._progress = QLabel("")
         self._progress.setObjectName("SectionTitle")
+
+        # Scrollable Across / Down clue list.
+        clue_container = QWidget()
+        clue_container.setObjectName("CrosswordClueContainer")
+        container_layout = QVBoxLayout(clue_container)
+        container_layout.setContentsMargins(0, 0, 8, 0)
+        container_layout.setSpacing(10)
         across_title = QLabel("Across")
         across_title.setObjectName("HeroKicker")
         self._across_layout = QVBoxLayout()
-        self._across_layout.setSpacing(8)
+        self._across_layout.setSpacing(4)
         down_title = QLabel("Down")
         down_title.setObjectName("HeroKicker")
         self._down_layout = QVBoxLayout()
-        self._down_layout.setSpacing(8)
+        self._down_layout.setSpacing(4)
+        container_layout.addWidget(across_title)
+        container_layout.addLayout(self._across_layout)
+        container_layout.addWidget(down_title)
+        container_layout.addLayout(self._down_layout)
+        container_layout.addStretch(1)
 
+        scroll = QScrollArea()
+        scroll.setObjectName("CrosswordCluePanel")
+        scroll.setWidget(clue_container)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+
+        clues_layout.addLayout(controls)
         clues_layout.addWidget(self._progress)
-        clues_layout.addWidget(across_title)
-        clues_layout.addLayout(self._across_layout)
-        clues_layout.addWidget(down_title)
-        clues_layout.addLayout(self._down_layout)
-        clues_layout.addStretch(1)
+        clues_layout.addWidget(scroll, 1)
 
         page_layout.addWidget(board_panel, 1)
         page_layout.addWidget(clues_panel)

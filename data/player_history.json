@@ -5,5 +5,33 @@
     "game": "sudoku",
     "puzzle_id": "sudoku:8ba77a520172587a22381e4719af4d9b0b1bcd697f69891bc144cdd7a83a3b43",
     "user_id": "local-player"
+  },
+  {
+    "completed_at": "2026-07-10T09:51:23.076735+00:00",
+    "elapsed_seconds": 8,
+    "game": "crossword",
+    "puzzle_id": "crossword:45ff71180835abfd012ad9fa423ce106880eba612572688aac12464d2f4529fb",
+    "user_id": "local-player"
+  },
+  {
+    "completed_at": "2026-07-10T10:09:16.150500+00:00",
+    "elapsed_seconds": 149,
+    "game": "word_search",
+    "puzzle_id": "word_search:6bd2f626f3909ee6da5472820f0284fdbd57417aeac787685b9a0ce42290678d",
+    "user_id": "local-player"
+  },
+  {
+    "completed_at": "2026-07-10T10:44:18.356548+00:00",
+    "elapsed_seconds": 316,
+    "game": "word_search",
+    "puzzle_id": "word_search:cb99f1b356cde4957178bdc087afc60699397ca37f76e3fab1b89e13895214f4",
+    "user_id": "local-player"
+  },
+  {
+    "completed_at": "2026-07-10T10:47:42.623270+00:00",
+    "elapsed_seconds": 138,
+    "game": "sudoku",
+    "puzzle_id": "sudoku:901e1e24b454a07b61e8270dcaee1b0cc4a01290e4c8450418226d7d05fc0396",
+    "user_id": "local-player"
   }
 ]

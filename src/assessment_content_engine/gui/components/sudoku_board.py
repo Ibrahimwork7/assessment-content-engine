@@ -61,10 +61,12 @@ class SudokuBoard(QWidget):
 
     completed = Signal()
     changed = Signal(int)
+    mistake_made = Signal()
 
     def __init__(self) -> None:
         super().__init__()
         self.setObjectName("SudokuBoard")
+        self.setMinimumSize(560, 560)
         self._cells: dict[Cell, SudokuCell] = {}
         self._selected: Cell | None = None
         self._paused = False
@@ -73,7 +75,7 @@ class SudokuBoard(QWidget):
         self._record_history = True
 
         layout = QGridLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(4, 4, 4, 4)
         layout.setSpacing(0)
         self._layout = layout
 
@@ -109,8 +111,22 @@ class SudokuBoard(QWidget):
         self._cells[self._selected].set_value(value)
 
     def erase_selected(self) -> None:
-        """Clear the selected editable cell."""
+        """Clear the selected editable cell, including any pencil-mark notes."""
+        if self._paused or self._selected is None:
+            return
+        self._cells[self._selected].clear_notes()
         self.set_selected_value(0)
+
+    def set_notes_mode(self, enabled: bool) -> None:
+        """Switch every editable cell between confirmed-entry and notes entry."""
+        for cell in self._cells.values():
+            cell.notes_mode = enabled
+
+    def toggle_note_on_selected(self, value: int) -> None:
+        """Toggle a pencil mark on the selected empty cell."""
+        if self._paused or self._selected is None:
+            return
+        self._cells[self._selected].toggle_note(value)
 
     def undo(self) -> bool:
         """Undo the most recent editable cell change."""
@@ -167,6 +183,7 @@ class SudokuBoard(QWidget):
     def _handle_value_changed(self, row: int, col: int) -> None:
         previous_grid = self._last_grid
         current_grid = self.current_grid()
+        previous = current = current_grid[row][col]
         if self._record_history and previous_grid is not None:
             previous = previous_grid[row][col]
             current = current_grid[row][col]
@@ -175,6 +192,13 @@ class SudokuBoard(QWidget):
         self._last_grid = current_grid
         conflicts = find_conflicts(self.current_grid())
         self.changed.emit(len(conflicts))
+        if (
+            self._record_history
+            and previous != current
+            and current != 0
+            and (row, col) in conflicts
+        ):
+            self.mistake_made.emit()
         self._update_visuals()
         if is_complete_and_valid(self.current_grid()):
             for cell in self._cells.values():

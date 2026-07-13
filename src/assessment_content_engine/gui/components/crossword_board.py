@@ -74,6 +74,13 @@ class CrosswordBoard(QWidget):
                 self._cells[cell_id] = widget
                 self._layout.addWidget(widget, row, col)
 
+        # Number each clue's starting cell (across and down starting together share one number).
+        for clue in puzzle.clues:
+            start = clue.cells()[0]
+            cell = self._cells.get(start)
+            if cell is not None and cell.number is None:
+                cell.set_number(clue.number)
+
         self._paused = False
         self._selected = None
         self._active_clue = puzzle.clues[0] if puzzle.clues else None

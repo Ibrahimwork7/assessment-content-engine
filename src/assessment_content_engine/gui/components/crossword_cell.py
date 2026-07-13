@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFocusEvent, QKeyEvent, QMouseEvent
-from PySide6.QtWidgets import QLineEdit
+from PySide6.QtWidgets import QLabel, QLineEdit
 
 
 class CrosswordCell(QLineEdit):
-    """Single crossword cell with visual state properties."""
+    """Single crossword cell with a small clue number and visual state properties."""
 
     selected = Signal(int, int)
     value_changed = Signal(int, int, str)
@@ -25,6 +25,7 @@ class CrosswordCell(QLineEdit):
         self.row = row
         self.col = col
         self.black = black
+        self.number: int | None = None
         self._selected = False
         self._highlighted = False
         self._conflict = False
@@ -36,7 +37,24 @@ class CrosswordCell(QLineEdit):
         self.setReadOnly(black)
         self.setEnabled(not black)
         self.setProperty("black", black)
+
+        # Small clue number pinned to the upper-left corner, above the letter.
+        self._number_label = QLabel("", self)
+        self._number_label.setObjectName("CrosswordNumber")
+        self._number_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self._number_label.setGeometry(4, 2, 20, 13)
+        self._number_label.hide()
+
         self._refresh_properties()
+
+    def set_number(self, number: int | None) -> None:
+        """Show a clue number in the corner of a word's starting cell."""
+        self.number = number
+        if number is None:
+            self._number_label.hide()
+        else:
+            self._number_label.setText(str(number))
+            self._number_label.show()
 
     @property
     def value(self) -> str:

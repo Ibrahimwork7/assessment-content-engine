@@ -103,3 +103,30 @@ def test_completion_signal_emitted_when_solved(qapp: QApplication) -> None:
     board.completed.connect(lambda: fired.append(True))
     board._cells[(0, 0)].set_value(5)  # the one correct missing value
     assert fired == [True]
+
+
+def test_wrong_entry_emits_one_mistake_for_selected_cell(qapp: QApplication) -> None:
+    board = SudokuBoard()
+    board.load_grid(_grid_with({(0, 1): 5}))
+    mistakes: list[bool] = []
+    board.mistake_made.connect(lambda: mistakes.append(True))
+
+    board._select_cell(0, 0)
+    board.set_selected_value(5)
+
+    assert mistakes == [True]
+    assert find_conflicts(board.current_grid()) == {(0, 0), (0, 1)}
+
+
+def test_erase_and_undo_do_not_emit_new_mistakes(qapp: QApplication) -> None:
+    board = SudokuBoard()
+    board.load_grid(_grid_with({(0, 1): 5}))
+    mistakes: list[bool] = []
+    board.mistake_made.connect(lambda: mistakes.append(True))
+
+    board._select_cell(0, 0)
+    board.set_selected_value(5)
+    board.erase_selected()
+    board.undo()
+
+    assert mistakes == [True]
