@@ -32,7 +32,6 @@ from assessment_content_engine.gui.components.dialogs import show_error
 from assessment_content_engine.gui.components.layout import configure_screen_layout
 from assessment_content_engine.gui.components.sudoku_board import (
     SudokuBoard,
-    find_conflicts,
     is_complete_and_valid,
 )
 from assessment_content_engine.gui.components.timer import GameTimer
@@ -437,11 +436,13 @@ class SudokuView(QWidget):
 
     def _score_metrics(self, *, completed: bool) -> ScoreMetrics:
         puzzle = self._state.current_puzzle
+        difficulty = self._state.selected_difficulty
         if puzzle is None or not isinstance(puzzle.content, SudokuPuzzle):
             raise RuntimeError("Sudoku scoring requires a loaded puzzle")
+        if difficulty is None:
+            raise RuntimeError("Sudoku scoring requires a difficulty")
         initial = puzzle.content.grid
         current = self._board.current_grid()
-        conflicts = find_conflicts(current)
         editable = [
             (row, col)
             for row in range(9)
@@ -449,14 +450,12 @@ class SudokuView(QWidget):
             if initial[row][col] == 0
         ]
         filled = sum(current[row][col] != 0 for row, col in editable)
-        correct = sum(
-            current[row][col] != 0 and (row, col) not in conflicts
-            for row, col in editable
-        )
+        correct = self._board.correct_editable_count()
         total = len(editable)
         completion_percent = (filled / total) * 100 if total else 100.0
         return ScoreMetrics(
             game=Game.SUDOKU,
+            difficulty=difficulty,
             correct_items=correct,
             total_items=total,
             completion_percent=completion_percent,

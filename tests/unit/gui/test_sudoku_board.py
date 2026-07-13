@@ -190,3 +190,15 @@ def test_wrong_entry_keeps_matching_peer_notes(qapp: QApplication) -> None:
     board.set_selected_value(2)
 
     assert board._cells[(0, 3)].notes() == {2}
+
+
+def test_correct_count_uses_solution_not_only_conflict_state(qapp: QApplication) -> None:
+    board = SudokuBoard()
+    board.load_grid(PUZZLE)
+
+    board._select_cell(0, 2)
+    board.set_selected_value(2)
+    assert board.correct_editable_count() == 0
+
+    board.set_selected_value(4)
+    assert board.correct_editable_count() == 1

@@ -13,6 +13,7 @@ class ScoreMetrics:
     """Game-neutral scoring inputs produced by a game view."""
 
     game: Game
+    difficulty: Difficulty
     correct_items: int
     total_items: int
     completion_percent: float
@@ -44,29 +45,46 @@ def calculate_score(metrics: ScoreMetrics) -> int:
     if not has_correct_answer:
         return 0
 
-    primary_ratio = _ratio(metrics.correct_items, metrics.total_items)
-    completion_ratio = max(0.0, min(metrics.completion_percent / 100.0, 1.0))
-
-    if metrics.game is Game.SUDOKU:
-        raw = (
-            primary_ratio * 6.0
-            + completion_ratio * 2.0
-            + (2.0 if metrics.completed else 0.0)
-            - metrics.mistakes * 0.75
-        )
-    elif metrics.game is Game.WORD_SEARCH:
-        raw = primary_ratio * 8.0 + completion_ratio * 2.0
-    else:
-        secondary_ratio = _ratio(
+    accuracy_ratio = _ratio(metrics.correct_items, metrics.total_items)
+    if metrics.game is Game.CROSSWORD and metrics.secondary_total_items > 0:
+        accuracy_ratio = _ratio(
             metrics.secondary_correct_items,
             metrics.secondary_total_items,
         )
-        raw = (
-            primary_ratio * 4.0
-            + secondary_ratio * 5.0
-            + completion_ratio
-        )
+    benchmark = average_completion_seconds(metrics.game, metrics.difficulty)
+    time_ratio = min(benchmark / max(metrics.elapsed_seconds, 1), 1.0)
+
+    # Accuracy supplies 70% of the mark. Time supplies the remaining 30%, scaled
+    # by accuracy so fast guesses can never earn marks on their own.
+    raw = accuracy_ratio * 7.0 + accuracy_ratio * time_ratio * 3.0
     return max(0, min(10, round(raw)))
+
+
+_AVERAGE_COMPLETION_SECONDS: dict[Game, dict[Difficulty, int]] = {
+    Game.SUDOKU: {
+        Difficulty.EASY: 120,
+        Difficulty.MEDIUM: 240,
+        Difficulty.HARD: 420,
+        Difficulty.EXPERT: 600,
+    },
+    Game.WORD_SEARCH: {
+        Difficulty.EASY: 180,
+        Difficulty.MEDIUM: 300,
+        Difficulty.HARD: 420,
+        Difficulty.EXPERT: 600,
+    },
+    Game.CROSSWORD: {
+        Difficulty.EASY: 300,
+        Difficulty.MEDIUM: 480,
+        Difficulty.HARD: 720,
+        Difficulty.EXPERT: 900,
+    },
+}
+
+
+def average_completion_seconds(game: Game, difficulty: Difficulty) -> int:
+    """Return the expected completion time for one game and level."""
+    return _AVERAGE_COMPLETION_SECONDS[game][difficulty]
 
 
 def build_result(

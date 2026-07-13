@@ -347,12 +347,16 @@ class CrosswordView(QWidget):
         )
 
     def _score_metrics(self, *, completed: bool) -> ScoreMetrics:
+        difficulty = self._state.selected_difficulty
+        if difficulty is None:
+            raise RuntimeError("Crossword scoring requires a difficulty")
         total_clues = len(self._clue_labels)
         completion_percent = (
             (len(self._completed_keys) / total_clues) * 100 if total_clues else 0.0
         )
         return ScoreMetrics(
             game=Game.CROSSWORD,
+            difficulty=difficulty,
             correct_items=len(self._completed_keys),
             total_items=total_clues,
             secondary_correct_items=self._board.correct_letter_count(),

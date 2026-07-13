@@ -319,10 +319,14 @@ class WordSearchView(QWidget):
         )
 
     def _score_metrics(self, *, completed: bool) -> ScoreMetrics:
+        difficulty = self._state.selected_difficulty
+        if difficulty is None:
+            raise RuntimeError("Word Search scoring requires a difficulty")
         total = len(self._placements)
         completion_percent = (len(self._found_words) / total) * 100 if total else 0.0
         return ScoreMetrics(
             game=Game.WORD_SEARCH,
+            difficulty=difficulty,
             correct_items=len(self._found_words),
             total_items=total,
             completion_percent=completion_percent,

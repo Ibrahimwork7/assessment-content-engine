@@ -233,6 +233,17 @@ class SudokuBoard(QWidget):
         """Return the number of cells currently in conflict."""
         return len(find_conflicts(self.current_grid()))
 
+    def correct_editable_count(self) -> int:
+        """Return correctly filled editable cells without exposing feedback."""
+        if self._solution is None:
+            return 0
+        return sum(
+            not cell.fixed
+            and cell.value != 0
+            and cell.value == self._solution[row][col]
+            for (row, col), cell in self._cells.items()
+        )
+
     def _select_cell(self, row: int, col: int) -> None:
         if self._paused:
             return
