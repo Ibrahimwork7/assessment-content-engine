@@ -1,0 +1,20 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color: #f8fafc; background: #07111f; font-family: Inter, 'Segoe UI', sans-serif; font-synthesis: none; text-rendering: optimizeLegibility; }
+* { box-sizing: border-box; }
+html { min-width: 320px; min-height: 100%; background: #07111f; }
+body { min-width: 320px; min-height: 100vh; margin: 0; }
+button, input { font: inherit; }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid rgba(122, 162, 255, 0.65); outline-offset: 2px; }
+
+@layer components {
+  .app-bg { @apply min-h-screen bg-[linear-gradient(135deg,#07111f_0%,#0b1020_48%,#101827_100%)]; }
+  .panel { @apply border border-line bg-[rgba(22,30,46,0.92)] shadow-panel backdrop-blur-xl; border-radius: 8px; }
+  .field { @apply h-12 w-full border border-line bg-elevated px-4 text-slate-50 placeholder:text-slate-500 focus:border-accent; border-radius: 8px; }
+  .primary-button { @apply inline-flex min-h-12 items-center justify-center gap-2 bg-accent px-5 font-bold text-white transition hover:bg-accent-bright disabled:cursor-not-allowed disabled:opacity-50; border-radius: 8px; }
+  .secondary-button { @apply inline-flex min-h-12 items-center justify-center gap-2 border border-line bg-surface px-5 font-bold text-slate-100 transition hover:border-slate-500 hover:bg-elevated; border-radius: 8px; }
+  .eyebrow { @apply text-xs font-extrabold uppercase tracking-normal text-accent-bright; }
+}

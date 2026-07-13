@@ -47,6 +47,15 @@ data/assessment_sessions.json
 # Logs
 logs/
 *.log
+npm-debug.log*
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+.vercel/
 
 # OS/editor
 .DS_Store
