@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import threading
 import time
+from pathlib import Path
 
 from PySide6.QtWidgets import QApplication, QProgressBar
 
 from assessment_content_engine.domain import Difficulty, SudokuPuzzle
 from assessment_content_engine.gui.app import MainWindow
 from assessment_content_engine.gui.assessment import AssessmentMode
+from assessment_content_engine.gui.assessment.storage import LocalAssessmentStore
 from assessment_content_engine.gui.services.puzzle_service import PuzzleService
 from assessment_content_engine.gui.state.session_state import SessionState
 from assessment_content_engine.puzzle_engine import Game, Puzzle
@@ -51,6 +53,7 @@ def _process_events(qapp: QApplication, seconds: float) -> None:
 
 def test_loading_screen_remains_responsive_until_puzzle_arrives(
     qapp: QApplication,
+    tmp_path: Path,
 ) -> None:
     service = _DelayedService()
     state = SessionState(
@@ -61,6 +64,7 @@ def test_loading_screen_remains_responsive_until_puzzle_arrives(
         state=state,
         puzzle_service=service,
         assessment_mode=AssessmentMode.PRACTICE,
+        assessment_store=LocalAssessmentStore(tmp_path / "sessions.json"),
     )
     main_thread_id = threading.get_ident()
 

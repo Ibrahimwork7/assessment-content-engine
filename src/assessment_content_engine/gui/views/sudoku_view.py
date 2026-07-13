@@ -438,6 +438,7 @@ class SudokuView(QWidget):
             score=calculate_score(metrics),
             completion_percent=metrics.completion_percent,
             mistakes=self._mistakes,
+            completed=self._state.completed,
         )
 
     def _score_metrics(self, *, completed: bool) -> ScoreMetrics:

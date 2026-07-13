@@ -322,6 +322,7 @@ class WordSearchView(QWidget):
             score=calculate_score(metrics),
             completion_percent=metrics.completion_percent,
             mistakes=0,
+            completed=self._state.completed,
         )
 
     def _score_metrics(self, *, completed: bool) -> ScoreMetrics:

@@ -6,6 +6,7 @@ from PySide6.QtCore import QEasingCurve, QPropertyAnimation
 from PySide6.QtWidgets import QMainWindow, QStackedWidget, QWidget
 
 from assessment_content_engine.gui.assessment import AssessmentController, AssessmentMode
+from assessment_content_engine.gui.assessment.storage import AssessmentStore
 from assessment_content_engine.gui.components.dialogs import show_error
 from assessment_content_engine.gui.puzzle_loader import PuzzleLoadThread
 from assessment_content_engine.gui.scoring import AssessmentResult
@@ -33,6 +34,7 @@ class MainWindow(QMainWindow):
         state: SessionState | None = None,
         puzzle_service: PuzzleService | None = None,
         assessment_mode: AssessmentMode = AssessmentMode.ASSESSMENT,
+        assessment_store: AssessmentStore | None = None,
     ) -> None:
         super().__init__()
         self._state = state if state is not None else SessionState()
@@ -43,6 +45,7 @@ class MainWindow(QMainWindow):
             self._state,
             self._puzzle_service,
             mode=assessment_mode,
+            store=assessment_store,
         )
         self._stack = QStackedWidget()
         self._fade: QPropertyAnimation | None = None

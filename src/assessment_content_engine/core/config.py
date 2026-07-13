@@ -13,7 +13,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Environment = Literal["development", "staging", "production"]
@@ -44,8 +44,24 @@ class Settings(BaseSettings):
     # Supabase (optional)
     # ------------------------------------------------------------------
 
-    supabase_url: str | None = None
-    supabase_service_role_key: str | None = None
+    supabase_url: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("SUPABASE_URL", "ASSESSMENT_ENGINE_SUPABASE_URL"),
+    )
+    supabase_anon_key: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "SUPABASE_ANON_KEY",
+            "ASSESSMENT_ENGINE_SUPABASE_ANON_KEY",
+        ),
+    )
+    supabase_service_role_key: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "SUPABASE_SERVICE_ROLE_KEY",
+            "ASSESSMENT_ENGINE_SUPABASE_SERVICE_ROLE_KEY",
+        ),
+    )
 
     @field_validator("environment", mode="before")
     @classmethod

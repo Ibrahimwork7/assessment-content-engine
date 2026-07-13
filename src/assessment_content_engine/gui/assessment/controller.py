@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from uuid import uuid4
 
 from PySide6.QtCore import QEvent, QObject, QTimer
 from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
@@ -17,7 +18,10 @@ from assessment_content_engine.gui.assessment.models import (
     TerminationReason,
 )
 from assessment_content_engine.gui.assessment.policy import AssessmentPolicy, policy_for_mode
-from assessment_content_engine.gui.assessment.storage import LocalAssessmentStore
+from assessment_content_engine.gui.assessment.storage import (
+    AssessmentStore,
+    SupabaseAssessmentStore,
+)
 from assessment_content_engine.gui.components.dialogs import INTERNAL_DIALOG_PROPERTY
 from assessment_content_engine.gui.services.puzzle_service import PuzzleService
 from assessment_content_engine.gui.state.session_state import SessionState
@@ -34,7 +38,7 @@ class AssessmentController(QObject):
         service: PuzzleService,
         *,
         mode: AssessmentMode = AssessmentMode.ASSESSMENT,
-        store: LocalAssessmentStore | None = None,
+        store: AssessmentStore | None = None,
         show_dialogs: bool = True,
         autosave_interval_ms: int = 5000,
     ) -> None:
@@ -42,7 +46,7 @@ class AssessmentController(QObject):
         self._state = state
         self._service = service
         self._mode = mode
-        self._store = store if store is not None else LocalAssessmentStore()
+        self._store = store if store is not None else SupabaseAssessmentStore()
         self._show_dialogs = show_dialogs
         self._logger = AssessmentEventLogger()
         self._window: QWidget | None = None
@@ -102,7 +106,7 @@ class AssessmentController(QObject):
         puzzle = self._state.current_puzzle
         if puzzle is None:
             raise RuntimeError("cannot start an assessment without a current puzzle")
-        self._session_id = f"{self._state.user_id}:{puzzle.puzzle_id}"
+        self._session_id = str(uuid4())
         self._active = True
         self._logger.clear()
         self._logger.record("Assessment Started", {"mode": self._mode.value})

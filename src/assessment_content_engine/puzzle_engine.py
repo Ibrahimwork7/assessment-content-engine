@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 
-from assessment_content_engine.core import DATA_DIR, DataValidationError, StorageError, hash_text
+from assessment_content_engine.core import DataValidationError, StorageError, hash_text
 from assessment_content_engine.domain import (
     CrosswordPuzzle,
     Difficulty,
@@ -26,8 +26,11 @@ from assessment_content_engine.generation import generate_crossword, generate_wo
 from assessment_content_engine.generators.crossword import CrosswordConfig
 from assessment_content_engine.generators.word_search import WordSearchConfig
 from assessment_content_engine.registry import build_registry, get_dataset
+from assessment_content_engine.storage.supabase import (
+    fetch_player_history,
+    record_player_completion,
+)
 
-HISTORY_PATH = DATA_DIR / "player_history.json"
 PUZZLE_ID_SEPARATOR = ":"
 
 
@@ -88,12 +91,39 @@ def _parse_difficulty(difficulty: str | Difficulty) -> Difficulty:
         raise DataValidationError(f"unsupported difficulty: {difficulty}") from exc
 
 
-def _history_file(history_path: Path | None) -> Path:
-    return history_path if history_path is not None else HISTORY_PATH
-
-
-def _load_history(history_path: Path | None = None) -> list[PlayerHistoryEntry]:
-    path = _history_file(history_path)
+def _load_history(
+    history_path: Path | None = None,
+    *,
+    user_id: str | None = None,
+) -> list[PlayerHistoryEntry]:
+    if history_path is None:
+        if user_id is None:
+            return []
+        remote_entries: list[PlayerHistoryEntry] = []
+        for row in fetch_player_history(user_id):
+            game = row.get("game")
+            puzzle_id = row.get("puzzle_id")
+            completed_at = row.get("ended_at")
+            elapsed_seconds = row.get("elapsed_seconds")
+            if not (
+                isinstance(game, str)
+                and isinstance(puzzle_id, str)
+                and isinstance(completed_at, str)
+            ):
+                continue
+            remote_entries.append(
+                PlayerHistoryEntry(
+                    user_id=user_id,
+                    game=Game(game),
+                    puzzle_id=puzzle_id,
+                    completed_at=completed_at,
+                    elapsed_seconds=(
+                        elapsed_seconds if isinstance(elapsed_seconds, int) else None
+                    ),
+                )
+            )
+        return remote_entries
+    path = history_path
     if not path.exists():
         return []
 
@@ -101,11 +131,11 @@ def _load_history(history_path: Path | None = None) -> list[PlayerHistoryEntry]:
     if not isinstance(raw, list):
         raise StorageError(f"player history must be a JSON list: {path}")
 
-    entries: list[PlayerHistoryEntry] = []
+    local_entries: list[PlayerHistoryEntry] = []
     for item in raw:
         if not isinstance(item, dict):
             raise StorageError(f"player history entry must be a JSON object: {path}")
-        entries.append(
+        local_entries.append(
             PlayerHistoryEntry(
                 user_id=str(item["user_id"]),
                 game=Game(str(item["game"])),
@@ -118,11 +148,13 @@ def _load_history(history_path: Path | None = None) -> list[PlayerHistoryEntry]:
                 ),
             )
         )
-    return entries
+    return local_entries
 
 
 def _write_history(entries: list[PlayerHistoryEntry], history_path: Path | None = None) -> None:
-    path = _history_file(history_path)
+    if history_path is None:
+        raise StorageError("local history writes require an explicit test path")
+    path = history_path
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = [
         {
@@ -140,7 +172,7 @@ def _write_history(entries: list[PlayerHistoryEntry], history_path: Path | None 
 def _seen_ids(user_id: str, game: Game, history_path: Path | None = None) -> set[str]:
     return {
         entry.puzzle_id
-        for entry in _load_history(history_path)
+        for entry in _load_history(history_path, user_id=user_id)
         if entry.user_id == user_id and entry.game is game
     }
 
@@ -333,7 +365,7 @@ def has_seen(user_id: str, puzzle_id: str, *, history_path: Path | None = None) 
     """Return whether a user has completed a puzzle."""
     return any(
         entry.user_id == user_id and entry.puzzle_id == puzzle_id
-        for entry in _load_history(history_path)
+        for entry in _load_history(history_path, user_id=user_id)
     )
 
 
@@ -345,7 +377,7 @@ def mark_completed(
     history_path: Path | None = None,
 ) -> PlayerHistoryEntry:
     """Record a completed puzzle once and return the history entry."""
-    entries = _load_history(history_path)
+    entries = _load_history(history_path, user_id=user_id)
     for entry in entries:
         if entry.user_id == user_id and entry.puzzle_id == puzzle_id:
             return entry
@@ -357,8 +389,17 @@ def mark_completed(
         completed_at=datetime.now(tz=UTC).isoformat(),
         elapsed_seconds=elapsed_seconds,
     )
-    entries.append(entry)
-    _write_history(entries, history_path)
+    if history_path is None:
+        record_player_completion(
+            user_id,
+            puzzle_id,
+            entry.game.value,
+            entry.completed_at,
+            elapsed_seconds,
+        )
+    else:
+        entries.append(entry)
+        _write_history(entries, history_path)
     return entry
 
 
@@ -368,7 +409,11 @@ def get_player_statistics(
     history_path: Path | None = None,
 ) -> PlayerStatistics:
     """Return local completion statistics for one user."""
-    entries = [entry for entry in _load_history(history_path) if entry.user_id == user_id]
+    entries = [
+        entry
+        for entry in _load_history(history_path, user_id=user_id)
+        if entry.user_id == user_id
+    ]
     completed_by_game = {game: 0 for game in Game}
     for entry in entries:
         completed_by_game[entry.game] += 1

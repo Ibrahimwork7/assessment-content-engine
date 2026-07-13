@@ -33,6 +33,20 @@ def test_environment_variables_override_defaults(monkeypatch: pytest.MonkeyPatch
     assert settings.port == 9001
 
 
+def test_supabase_uses_existing_unprefixed_environment_variables(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_ANON_KEY", "anon-test")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "service-test")
+
+    settings = IsolatedSettings()
+
+    assert settings.supabase_url == "https://example.supabase.co"
+    assert settings.supabase_anon_key == "anon-test"
+    assert settings.supabase_service_role_key == "service-test"
+
+
 def test_invalid_environment_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ASSESSMENT_ENGINE_ENVIRONMENT", "galaxy")
     with pytest.raises(ValidationError):

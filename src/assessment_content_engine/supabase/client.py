@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from supabase import Client, create_client
-
 from assessment_content_engine.core.config import get_settings
 from assessment_content_engine.core.errors import ConfigurationError
+from supabase import Client, create_client
 
 
 @lru_cache(maxsize=1)
@@ -18,12 +17,12 @@ def get_supabase_client() -> Client:
 
     if not settings.supabase_url:
         raise ConfigurationError(
-            "ASSESSMENT_ENGINE_SUPABASE_URL is not configured."
+            "SUPABASE_URL is not configured."
         )
 
     if not settings.supabase_service_role_key:
         raise ConfigurationError(
-            "ASSESSMENT_ENGINE_SUPABASE_SERVICE_ROLE_KEY is not configured."
+            "SUPABASE_SERVICE_ROLE_KEY is not configured."
         )
 
     return create_client(

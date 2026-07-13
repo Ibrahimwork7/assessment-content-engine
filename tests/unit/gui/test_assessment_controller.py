@@ -105,7 +105,9 @@ def test_focus_loss_autosaves_logs_and_submits(tmp_path: Path, qapp: QApplicatio
 
     assert terminated == [TerminationReason.FOCUS_LOST]
     assert service.completed == [puzzle.puzzle_id]
-    record = json.loads(store_path.read_text(encoding="utf-8"))["local-player:sudoku:test"]
+    records = json.loads(store_path.read_text(encoding="utf-8"))
+    assert len(records) == 1
+    record = next(iter(records.values()))
     assert record["submitted"] is True
     assert record["snapshot"]["reason"] == "focus_lost"
     assert [event["name"] for event in record["events"]][-2:] == [

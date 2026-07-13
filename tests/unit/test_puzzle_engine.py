@@ -249,3 +249,45 @@ def test_no_puzzles_remaining_raises_meaningful_error(
 
     with pytest.raises(DataValidationError, match="no easy crossword puzzles remain"):
         get_next_puzzle("crossword", "easy", "user-1", history_path=history_path)
+
+
+def test_default_history_completion_uses_supabase(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    recorded: list[tuple[object, ...]] = []
+    monkeypatch.setattr(
+        "assessment_content_engine.puzzle_engine.fetch_player_history",
+        lambda _user_id: [],
+    )
+    monkeypatch.setattr(
+        "assessment_content_engine.puzzle_engine.record_player_completion",
+        lambda *args: recorded.append(args),
+    )
+
+    entry = mark_completed("user-1", "sudoku:remote", elapsed_seconds=42)
+
+    assert entry.puzzle_id == "sudoku:remote"
+    assert recorded[0][:3] == ("user-1", "sudoku:remote", "sudoku")
+    assert recorded[0][-1] == 42
+
+
+def test_default_statistics_loads_supabase_history(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "assessment_content_engine.puzzle_engine.fetch_player_history",
+        lambda _user_id: [
+            {
+                "game": "crossword",
+                "puzzle_id": "crossword:remote",
+                "ended_at": "2026-07-13T10:01:00+00:00",
+                "elapsed_seconds": 75,
+            }
+        ],
+    )
+
+    stats = get_player_statistics("user-1")
+
+    assert stats.completed_count == 1
+    assert stats.completed_by_game[Game.CROSSWORD] == 1
+    assert stats.best_completion_seconds == 75

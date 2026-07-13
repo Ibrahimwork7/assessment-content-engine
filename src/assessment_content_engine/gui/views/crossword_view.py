@@ -350,6 +350,7 @@ class CrosswordView(QWidget):
             score=calculate_score(metrics),
             completion_percent=metrics.completion_percent,
             mistakes=len(self._board.conflict_cells()),
+            completed=self._state.completed,
         )
 
     def _score_metrics(self, *, completed: bool) -> ScoreMetrics:

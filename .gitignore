@@ -36,6 +36,13 @@ data/processed/
 data/generated/
 data/exports/
 data/reports/
+data/supabase_offline_queue.json
+data/player_history.json
+data/assessment_sessions.json
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
 
 # Logs
 logs/

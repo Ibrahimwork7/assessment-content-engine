@@ -41,6 +41,7 @@ class AssessmentSnapshot:
     score: int
     completion_percent: float
     mistakes: int
+    completed: bool = False
     reason: TerminationReason | None = None
 
     def with_reason(self, reason: TerminationReason) -> AssessmentSnapshot:
@@ -55,6 +56,7 @@ class AssessmentSnapshot:
             score=self.score,
             completion_percent=self.completion_percent,
             mistakes=self.mistakes,
+            completed=self.completed,
             reason=reason,
         )
 
@@ -70,6 +72,7 @@ class AssessmentSnapshot:
             "score": self.score,
             "completion_percent": self.completion_percent,
             "mistakes": self.mistakes,
+            "completed": self.completed,
             "reason": self.reason.value if self.reason is not None else None,
         }
 
