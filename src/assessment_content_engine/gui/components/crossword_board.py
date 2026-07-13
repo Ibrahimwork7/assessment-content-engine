@@ -10,9 +10,9 @@ from assessment_content_engine.gui.components.crossword_cell import CrosswordCel
 
 Cell = tuple[int, int]
 ClueKey = tuple[int, str]
-_MAX_BOARD_PIXELS = 760
-_MAX_CELL_SIZE = 56
-_MIN_CELL_SIZE = 42
+_MAX_BOARD_PIXELS = 920
+_MAX_CELL_SIZE = 68
+_MIN_CELL_SIZE = 52
 _GRID_MARGIN = 6
 _GRID_SPACING = 3
 
@@ -155,6 +155,10 @@ class CrosswordBoard(QWidget):
         """Return the number of answer cells in the board."""
         return len(self._letters)
 
+    def is_completed(self) -> bool:
+        """Return whether every crossword answer is correct."""
+        return self._is_completed()
+
     def select_clue(self, clue: CrosswordClue) -> None:
         """Select and highlight a clue."""
         if self._paused:
@@ -193,10 +197,6 @@ class CrosswordBoard(QWidget):
         self._advance(1)
         self._update_visuals()
         self._emit_changed()
-        if self._is_completed():
-            for cell in self._letters:
-                self._cells[cell].set_visual_state(completed=True)
-            self.completed.emit()
 
     def _handle_navigation(self, row: int, col: int, key: int) -> None:
         if self._paused:
@@ -258,17 +258,13 @@ class CrosswordBoard(QWidget):
         self.select_clue(self._clues[(index + step) % len(self._clues)])
 
     def _update_visuals(self) -> None:
-        conflicts = self.conflict_cells()
-        completed = self.completed_clues()
         active_cells = set(self._active_clue.cells()) if self._active_clue else set()
         for cell, widget in self._cells.items():
             widget.set_visual_state(
                 selected=cell == self._selected,
                 highlighted=cell in active_cells,
-                conflict=cell in conflicts,
-                completed=any(
-                    clue_key(clue) in completed for clue in self._cell_clues.get(cell, [])
-                ),
+                conflict=False,
+                completed=False,
             )
 
     def _emit_changed(self) -> None:

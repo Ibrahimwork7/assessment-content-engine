@@ -83,7 +83,8 @@ def test_refresh_loads_crossword_via_service(qapp: QApplication) -> None:
     assert view._state.current_puzzle is not None
     assert view._state.current_puzzle.puzzle_id == "crossword:test"
     assert len(view._board._cells) == 9
-    assert view._progress.text() == "Solved 0 of 2"
+    assert view._progress.text() == "2 clues"
+    assert view._status.text() == "Answers are saved as you type."
 
 
 def test_clue_click_selects_board_clue(qapp: QApplication) -> None:
@@ -101,10 +102,29 @@ def test_completion_records_and_navigates_to_result(qapp: QApplication) -> None:
 
     _fill(view)
 
+    assert not view._completed
+    view._finish_early()
+
     assert view._completed
     assert view._state.completed
     assert service.completed_ids == ["crossword:test"]
     assert events == ["complete"]
+
+
+def test_answer_feedback_stays_neutral_until_submission(qapp: QApplication) -> None:
+    view, _service, _events = _make_view()
+    view.refresh()
+
+    view._board._cells[(0, 1)].setText("Z")
+    view._board._handle_value_changed(0, 1, "Z")
+
+    assert view._status.text() == "Answers are saved as you type."
+    assert view._progress.text() == "2 clues"
+    assert not view._board._cells[(0, 1)].property("conflict")
+    assert all(
+        not label.property("completedClue")
+        for label in view._clue_labels.values()
+    )
 
 
 def test_view_has_no_pause_control(qapp: QApplication) -> None:

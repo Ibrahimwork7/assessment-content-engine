@@ -60,14 +60,6 @@ class _ClueLabel(QLabel):
         self.setProperty("activeClue", False)
         self.setProperty("completedClue", False)
 
-    def set_state(self, *, active: bool, completed: bool) -> None:
-        """Update active/completed visual state."""
-        self.setProperty("activeClue", active)
-        self.setProperty("completedClue", completed)
-        style = self.style()
-        style.unpolish(self)
-        style.polish(self)
-
     def mousePressEvent(self, event: QMouseEvent) -> None:
         super().mousePressEvent(event)
         self.clicked.emit(self.clue)
@@ -127,7 +119,6 @@ class CrosswordView(QWidget):
 
         self._board.active_clue_changed.connect(self._handle_active_clue)
         self._board.changed.connect(self._handle_board_changed)
-        self._board.completed.connect(self._complete)
 
     def refresh(self) -> None:
         """Entry point called by navigation when the Crossword screen is shown."""
@@ -241,7 +232,7 @@ class CrosswordView(QWidget):
 
         self._board.load_puzzle(content)
         self._render_clues(content.clues)
-        self._status.setText("Type answers into the grid. Use arrows and Tab to move.")
+        self._status.setText("Answers are saved as you type.")
         self._timer.start()
         if self._assessment is not None:
             self._assessment.start_session(
@@ -253,21 +244,18 @@ class CrosswordView(QWidget):
         self._active_key = (number, direction)
         self._refresh_clue_labels()
 
-    def _handle_board_changed(self, conflicts: int, completed: int, total: int) -> None:
+    def _handle_board_changed(
+        self, _conflicts: int, _completed: int, total: int
+    ) -> None:
         self._completed_keys = self._board.completed_clues()
-        self._progress.setText(f"Solved {completed} of {total}")
-        self._refresh_clue_labels()
-        if conflicts:
-            self._status.setText(f"{conflicts} incorrect letter(s) highlighted.")
-        else:
-            self._status.setText("No conflicts.")
+        self._progress.setText(f"{total} clues")
+        self._status.setText("Answers are saved as you type.")
         self._record_assessment_progress()
 
-    def _complete(self) -> None:
-        self._finish(completed=True, reason="Completed")
-
     def _finish_early(self) -> None:
-        self._finish(completed=False, reason="Finished early")
+        completed = self._board.is_completed()
+        reason = "Completed" if completed else "Submitted"
+        self._finish(completed=completed, reason=reason)
 
     def _finish(self, *, completed: bool, reason: str) -> None:
         if self._completed:
@@ -395,8 +383,9 @@ class CrosswordView(QWidget):
         return label
 
     def _refresh_clue_labels(self) -> None:
-        for key, label in self._clue_labels.items():
-            label.set_state(active=key == self._active_key, completed=key in self._completed_keys)
+        for label in self._clue_labels.values():
+            label.setProperty("activeClue", False)
+            label.setProperty("completedClue", False)
 
 
 def _clear_layout(layout: QVBoxLayout) -> None:

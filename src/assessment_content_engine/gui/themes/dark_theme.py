@@ -78,7 +78,7 @@ def apply_dark_theme(application: QApplication) -> None:
             background: transparent;
         }}
         QLabel#HeroTitle {{
-            font-size: 42px;
+            font-size: 40px;
             font-weight: 800;
         }}
         QLabel#HeroKicker {{
@@ -451,21 +451,6 @@ def apply_dark_theme(application: QApplication) -> None:
             padding: 9px 11px;
             border-radius: 6px;
             line-height: 1.3;
-        }}
-        QLabel#CrosswordClue[completedClue="true"] {{
-            color: #b8efcc;
-            background: #153b2a;
-            border-left: 3px solid {PALETTE.success};
-        }}
-        QLabel#CrosswordClue[activeClue="true"] {{
-            color: #ffffff;
-            background: qlineargradient(
-                x1: 0, y1: 0, x2: 1, y2: 0,
-                stop: 0 #2f4a86,
-                stop: 1 #26406f
-            );
-            font-weight: 800;
-            border-left: 3px solid #78a6ff;
         }}
         """
     )

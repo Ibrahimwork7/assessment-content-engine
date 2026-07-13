@@ -43,8 +43,8 @@ def test_load_puzzle_renders_active_and_black_cells(qapp: QApplication) -> None:
     board = _load_board()
 
     assert len(board._cells) == 9
-    assert board.size().width() == 186
-    assert board.size().height() == 186
+    assert board.size().width() == 222
+    assert board.size().height() == 222
     assert all(cell.width() == cell.height() for cell in board._cells.values())
     assert not board._cells[(0, 0)].black
     assert board._cells[(1, 1)].black
@@ -59,7 +59,7 @@ def test_conflict_cells_detect_wrong_letters(qapp: QApplication) -> None:
     assert board.conflict_cells() == {(0, 1)}
 
 
-def test_completion_signal_emits_when_all_clues_solved(qapp: QApplication) -> None:
+def test_correct_grid_waits_for_explicit_submission(qapp: QApplication) -> None:
     board = _load_board()
     events: list[str] = []
     board.completed.connect(lambda: events.append("completed"))
@@ -67,7 +67,8 @@ def test_completion_signal_emits_when_all_clues_solved(qapp: QApplication) -> No
     _fill(board, {(0, 0): "C", (0, 1): "A", (0, 2): "T", (1, 0): "O", (2, 0): "W"})
 
     assert set(board.completed_clues()) == {(1, "across"), (2, "down")}
-    assert events == ["completed"]
+    assert board.is_completed()
+    assert events == []
 
 
 def test_select_clue_changes_active_clue(qapp: QApplication) -> None:
