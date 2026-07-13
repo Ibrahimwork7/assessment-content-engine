@@ -13,6 +13,8 @@ ClueKey = tuple[int, str]
 _MAX_BOARD_PIXELS = 760
 _MAX_CELL_SIZE = 56
 _MIN_CELL_SIZE = 42
+_GRID_MARGIN = 6
+_GRID_SPACING = 3
 
 
 def clue_key(clue: CrosswordClue) -> ClueKey:
@@ -49,8 +51,8 @@ class CrosswordBoard(QWidget):
         self._paused = False
 
         layout = QGridLayout(self)
-        layout.setContentsMargins(6, 6, 6, 6)
-        layout.setSpacing(3)
+        layout.setContentsMargins(_GRID_MARGIN, _GRID_MARGIN, _GRID_MARGIN, _GRID_MARGIN)
+        layout.setSpacing(_GRID_SPACING)
         self._layout = layout
 
     @property
@@ -87,6 +89,19 @@ class CrosswordBoard(QWidget):
                 widget.navigation_requested.connect(self._handle_navigation)
                 self._cells[cell_id] = widget
                 self._layout.addWidget(widget, row, col)
+
+        board_width = (
+            puzzle.cols * cell_size
+            + max(puzzle.cols - 1, 0) * _GRID_SPACING
+            + _GRID_MARGIN * 2
+        )
+        board_height = (
+            puzzle.rows * cell_size
+            + max(puzzle.rows - 1, 0) * _GRID_SPACING
+            + _GRID_MARGIN * 2
+        )
+        self.setFixedSize(board_width, board_height)
+        self.updateGeometry()
 
         # Number each clue's starting cell (across and down starting together share one number).
         for clue in puzzle.clues:
